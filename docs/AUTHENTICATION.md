@@ -2,7 +2,7 @@
 
 ## Design goal
 
-SIPER is autonomous: it must be deployable without Connect, Firebase or a specific identity provider. Authentication is configured at the deployment boundary; business modules consume a normalized principal.
+SIPER is autonomous but must not duplicate Monarque Connect's identity and permission system when integrated. Authentication is implemented through an adapter boundary; business modules consume a normalized principal.
 
 ## Normalized principal
 
@@ -10,10 +10,11 @@ Every authenticated request is reduced to:
 
 - `subject`: stable identity from the issuer;
 - `issuer`: token issuer;
-- `tenantId`: organization scope;
+- `organizationId`: organization scope;
+- `establishmentIds`: permitted establishment scope;
 - `scopes`: permitted capabilities;
 - `roles`: optional role claims;
-- `correlationId`: request trace identifier.
+- `correlationId` and `causationId`.
 
 The application must authorize the normalized principal for every resource. A valid token alone is not permission to read all HR data.
 
@@ -33,8 +34,12 @@ The application must authorize the normalized principal for every resource. A va
 
 Sensitive dependent and contract data must never be returned by a broad employee-list endpoint.
 
-## Firebase compatibility
+## Integrated mode
 
-Firebase is an optional upstream identity provider, not a SIPER runtime dependency. A gateway or server-side adapter may validate a Firebase ID token, map its `uid` to a SIPER external identity and issue a normalized service assertion.
+In Monarque Connect mode, the Connect backend or an approved gateway validates the Connect session or service assertion. SIPER does not receive or store Connect passwords, refresh tokens or administrative secrets.
 
-Do not put Firebase admin credentials in a mobile application or in the SIPER repository.
+Connect remains responsible for memberships, roles, permissions and module entitlements. SIPER applies additional HR-specific authorization for sensitive resources.
+
+## Standalone mode
+
+In standalone mode, SIPER may use a configured OIDC/JWT provider or a local identity adapter. This adapter must produce the same normalized principal used by integrated mode.
