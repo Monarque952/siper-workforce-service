@@ -24,7 +24,22 @@ Payroll, production operations, inventory, equipment management and biometric in
 - PostgreSQL;
 - REST API;
 - Docker-ready;
-- independent authentication boundary for later integration.
+- independent authentication boundary;
+- provider-neutral external identity mapping;
+- versioned OpenAPI contract;
+- tenant-ready data boundaries.
+
+## Integration and evolution
+
+SIPER is autonomous and does not depend on a particular client application, identity provider or frontend framework. It integrates through HTTPS, JSON and versioned REST endpoints. Connect compatibility is documented in [docs/CONNECT-COMPATIBILITY.md](docs/CONNECT-COMPATIBILITY.md).
+
+- [API plan](docs/API.md)
+- [OpenAPI contract](openapi/openapi.yaml)
+- [Authentication boundary](docs/AUTHENTICATION.md)
+- [Scalability and evolution plan](docs/SCALABILITY.md)
+- [Architecture](docs/ARCHITECTURE.md)
+
+Connect can remain a Flutter/Dart and Firebase-based client while SIPER stays independent. A server-side gateway may validate the upstream identity and map it to a SIPER external identity. No direct database sharing or mobile administrative credential is required.
 
 ## Local development
 
