@@ -1,17 +1,23 @@
-# Integration contract for Connect Contacts
+# Integration contract for Monarque Connect
 
-## Current compatibility finding
+## Verified host architecture
 
-The Connect Contacts repository is currently a pre-development specification. Its proposed baseline is Flutter/Dart for Android and iOS, Firebase Auth and Firestore for the hosted layer, and an isolated Rust contact-reconciliation core. It does not currently define a production API or a shared database contract.
+Monarque Connect is a modular API-first backend built with Node.js 24, TypeScript, NestJS, PostgreSQL 17 and Prisma 7. Its architecture already defines organizations, establishments, memberships, roles, permissions, entitlements, audit records, versioned domain events and a transactional outbox.
 
-SIPER therefore remains independent of all of those implementation choices.
+SIPER must integrate through contracts and must not access the Monarque Connect database directly.
 
-## Integration rule
+## Two deployment modes
 
-Connect consumes SIPER through HTTP APIs. SIPER must not import Flutter, Dart, Firebase SDKs, Firestore SDKs, Rust code or Connect source files.
+### Standalone mode
+
+SIPER can be deployed independently with its own PostgreSQL database, authentication adapter, organization records and local administration.
+
+### Monarque Connect mode
+
+Monarque Connect remains authoritative for identity, organization and establishment scope, memberships, roles, permissions, module activation and entitlements. SIPER remains authoritative for employee records, contracts, attendance, leave, dependents and HR reports.
 
 ```text
-Connect mobile/admin client
+Monarque Connect backend
         |
         | HTTPS + JSON + bearer token
         v
@@ -21,38 +27,27 @@ SIPER API
 SIPER database
 ```
 
-## Authentication modes
+## Request and identity boundary
 
-SIPER supports two planned deployment modes:
+The Connect backend calls SIPER over HTTPS using the versioned REST API. The request carries a normalized principal and the resolved organization scope. SIPER verifies the signed assertion and applies its own resource-level authorization.
 
-1. **Standalone mode** — SIPER validates tokens from its configured OIDC issuer and audience.
-2. **Trusted gateway mode** — an integration gateway validates the upstream identity and forwards a short-lived, signed service assertion to SIPER.
+The mobile or web client must not call privileged SIPER endpoints directly with administrative credentials.
 
-The first integration with Connect should use a gateway or backend function. A Firebase client must never call privileged SIPER endpoints with administrative credentials.
+## Identifier mapping
 
-The Connect Firebase UID is an external subject identifier only. It must be stored in a dedicated identity mapping, not used as a phone number, employee number or database primary key.
+SIPER stores external references using `provider`, `subject`, `organizationId`, optional `establishmentId` and `employeeId`. The Connect user identifier is never treated as an employee number or phone number. Revoking an external identity must not automatically delete the HR record.
 
-## Identity mapping
+## Authorization, events and compatibility
 
-Minimum mapping fields:
+Connect decides whether the HR module is available to an organization. SIPER still checks normalized scopes on every request. Sensitive data requires explicit scopes.
 
-- `provider`: for example `firebase`;
-- `subject`: the verified upstream UID;
-- `tenantId`: the organization scope;
-- `entityType`: `employee` or another supported entity;
-- `entityId`: SIPER's internal entity identifier;
-- `createdAt` and `updatedAt`.
-
-The mapping must be unique for a provider, subject and tenant. Removing a mapping must not delete the HR record automatically.
-
-## Data minimization
-
-Connect should request only the fields needed for its approved feature. It must not receive contracts, attendance, leave details or family data unless a separate authorization scope explicitly permits it.
-
-Public or directory-facing Connect profiles must never be treated as HR records. An employee record can be linked to a professional profile, but the two domains remain separate.
+Integration events should use Connect's versioned event and outbox conventions. SIPER must support idempotent consumption and publication, correlation IDs, causation IDs, schema versions and durable receipts.
 
 ## Compatibility checklist
 
+- Node.js 24 and TypeScript strict compatibility;
+- NestJS-compatible HTTP behavior;
+- PostgreSQL and Prisma-compatible persistence;
 - REST over HTTPS;
 - JSON payloads with stable field names;
 - `/api/v1` version prefix;
@@ -60,6 +55,7 @@ Public or directory-facing Connect profiles must never be treated as HR records.
 - idempotency keys for retried writes;
 - correlation IDs for support and audit;
 - explicit scopes for sensitive resources;
+- organization and establishment scope;
 - no phone-number identity matching;
 - no direct database sharing;
 - synthetic fixtures for integration tests;
