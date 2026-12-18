@@ -31,7 +31,7 @@ Payroll, production operations, inventory, equipment management and biometric in
 
 ## Integration and evolution
 
-SIPER is autonomous and does not depend on a particular client application, identity provider or frontend framework. It integrates through HTTPS, JSON and versioned REST endpoints. Connect compatibility is documented in [docs/CONNECT-COMPATIBILITY.md](docs/CONNECT-COMPATIBILITY.md).
+SIPER is autonomous and does not depend on a particular client application or frontend framework. It integrates through HTTPS, JSON and versioned REST endpoints. Its compatibility contract with Monarque Connect is documented in [docs/CONNECT-COMPATIBILITY.md](docs/CONNECT-COMPATIBILITY.md).
 
 - [API plan](docs/API.md)
 - [OpenAPI contract](openapi/openapi.yaml)
@@ -39,7 +39,7 @@ SIPER is autonomous and does not depend on a particular client application, iden
 - [Scalability and evolution plan](docs/SCALABILITY.md)
 - [Architecture](docs/ARCHITECTURE.md)
 
-Connect can remain a Flutter/Dart and Firebase-based client while SIPER stays independent. A server-side gateway may validate the upstream identity and map it to a SIPER external identity. No direct database sharing or mobile administrative credential is required.
+In integrated mode, Monarque Connect remains authoritative for identity, organizations, establishments, memberships, permissions and entitlements. SIPER remains authoritative for HR data. No direct database sharing or mobile administrative credential is required.
 
 ## Local development
 
