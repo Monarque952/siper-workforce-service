@@ -2,7 +2,7 @@
 
 ## Design goal
 
-SIPER is autonomous but must not duplicate Monarque Connect's identity and permission system when integrated. Authentication is implemented through an adapter boundary; business modules consume a normalized principal.
+SIPER is autonomous but must not duplicate Monarque Auth's global identity and credential system when integrated. Authentication is implemented through an adapter boundary; business modules consume a normalized principal.
 
 ## Normalized principal
 
@@ -34,11 +34,11 @@ The application must authorize the normalized principal for every resource. A va
 
 Sensitive dependent and contract data must never be returned by a broad employee-list endpoint.
 
-## Integrated mode
+## Monarque Auth mode
 
-In Monarque Connect mode, the Connect backend or an approved gateway validates the Connect session or service assertion. SIPER does not receive or store Connect passwords, refresh tokens or administrative secrets.
+In Monarque Auth mode, SIPER validates OIDC/OAuth tokens or receives a short-lived service assertion from an approved backend adapter. SIPER does not receive or store global passwords, refresh tokens or administrative secrets.
 
-Connect remains responsible for memberships, roles, permissions and module entitlements. SIPER applies additional HR-specific authorization for sensitive resources.
+Monarque Auth remains responsible for global identity, credentials, factors and sessions. SIPER owns HR-specific organizations, memberships, roles and permissions for its own domain in the first integration.
 
 ## Standalone mode
 
