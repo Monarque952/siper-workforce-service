@@ -9,7 +9,8 @@ datasource db {
 
 model Employee {
   id              String       @id @default(uuid())
-  tenantId        String
+  organizationId  String
+  establishmentId String?
   employeeNumber  String
   firstName       String
   lastName        String
@@ -28,38 +29,38 @@ model Employee {
   externalIdentities ExternalIdentity[]
   department      Department?  @relation(fields: [departmentId], references: [id])
   position        Position?    @relation(fields: [positionId], references: [id])
-  @@unique([tenantId, employeeNumber])
+  @@unique([organizationId, employeeNumber])
 }
 
 model Department {
   id        String     @id @default(uuid())
-  tenantId  String
+  organizationId String
   name      String
   createdAt DateTime   @default(now())
   employees Employee[]
-  @@unique([tenantId, name])
+  @@unique([organizationId, name])
 }
 
 model Position {
   id        String     @id @default(uuid())
-  tenantId  String
+  organizationId String
   name      String
   createdAt DateTime   @default(now())
   employees Employee[]
-  @@unique([tenantId, name])
+  @@unique([organizationId, name])
 }
 
 model ExternalIdentity {
   id         String   @id @default(uuid())
-  tenantId   String
+  organizationId String
   provider    String
   subject     String
   employeeId  String
   employee    Employee @relation(fields: [employeeId], references: [id])
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
-  @@unique([tenantId, provider, subject])
-  @@unique([tenantId, provider, employeeId])
+  @@unique([organizationId, provider, subject])
+  @@unique([organizationId, provider, employeeId])
 }
 
 model Contract {
