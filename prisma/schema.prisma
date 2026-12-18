@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Employee {
+  id              String       @id @default(uuid())
+  employeeNumber  String       @unique
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  birthDate       DateTime?
+  status          EmployeeStatus @default(ACTIVE)
+  departmentId    String?
+  positionId      String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  contracts       Contract[]
+  attendances     Attendance[]
+  leaveRequests   LeaveRequest[]
+  dependents      Dependent[]
+}
+
+model Department {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  employees Employee[]
+}
+
+model Position {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  employees Employee[]
+}
+
+model Contract {
+  id         String       @id @default(uuid())
+  employeeId String
+  type       ContractType
+  startDate  DateTime
+  endDate    DateTime?
+  status     ContractStatus @default(ACTIVE)
+  employee   Employee     @relation(fields: [employeeId], references: [id])
+}
+
+model Attendance {
+  id         String     @id @default(uuid())
+  employeeId String
+  date       DateTime
+  checkIn    DateTime?
+  checkOut   DateTime?
+  status     AttendanceStatus
+  note       String?
+  employee   Employee   @relation(fields: [employeeId], references: [id])
+  @@unique([employeeId, date])
+}
+
+model LeaveRequest {
+  id         String       @id @default(uuid())
+  employeeId String
+  type       LeaveType
+  startDate  DateTime
+  endDate    DateTime
+  reason     String?
+  status     LeaveStatus   @default(PENDING)
+  employee   Employee      @relation(fields: [employeeId], references: [id])
+}
+
+model Dependent {
+  id         String       @id @default(uuid())
+  employeeId String
+  firstName  String
+  lastName   String
+  relation   DependentRelation
+  birthDate  DateTime?
+  isEligible Boolean      @default(true)
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+}
+
+enum EmployeeStatus { ACTIVE INACTIVE SUSPENDED }
+enum ContractType { PERMANENT FIXED_TERM INTERNSHIP OTHER }
+enum ContractStatus { ACTIVE EXPIRED TERMINATED }
+enum AttendanceStatus { PRESENT ABSENT LATE EXCUSED }
+enum LeaveType { ANNUAL SICK FAMILY MATERNITY OTHER }
+enum LeaveStatus { PENDING APPROVED REJECTED CANCELLED }
+enum DependentRelation { SPOUSE CHILD OTHER }
