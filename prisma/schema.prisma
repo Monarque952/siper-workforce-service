@@ -533,6 +533,7 @@ model EmployeeDocument {
   deletedAt      DateTime?
   organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   employee       Employee               @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  leaveRequests  LeaveRequest[]
 
   @@index([organizationId, employeeId, status, id])
   @@index([organizationId, expiresAt])
@@ -757,10 +758,12 @@ model LeaveRequest {
   status         LeaveStatus @default(PENDING)
   organizationId String
   holidayCalendarId String?
+  supportingDocumentId String?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
   employee       Employee    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   holidayCalendar HolidayCalendar? @relation(fields: [holidayCalendarId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supportingDocument EmployeeDocument? @relation(fields: [supportingDocumentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, employeeId])
 }

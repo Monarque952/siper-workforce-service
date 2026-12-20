@@ -283,6 +283,16 @@ try {
   });
   assert.equal(documentAccepted.status, 200);
   assert.equal((await documentAccepted.json() as { status: string }).status, "ACCEPTED");
+  const documentedLeaveCreated = await fetch(`${demo.url}/api/v1/leave-requests`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `documented-leave-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, type: "SICK", startDate: "2026-07-01", endDate: "2026-07-02", supportingDocumentId: document.id, reason: "Medical justification" })
+  });
+  assert.equal(documentedLeaveCreated.status, 201);
+  const documentedLeave = await documentedLeaveCreated.json() as { id: string };
+  const documentedLeaveDetail = await fetch(`${demo.url}/api/v1/leave-requests/${documentedLeave.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(documentedLeaveDetail.status, 200);
+  assert.equal((await documentedLeaveDetail.json() as { supportingDocumentId: string | null }).supportingDocumentId, document.id);
+  const documentedLeaveApproved = await fetch(`${demo.url}/api/v1/leave-requests/${documentedLeave.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) });
+  assert.equal(documentedLeaveApproved.status, 200);
 
   const offboardingCreated = await fetch(`${demo.url}/api/v1/offboarding/cases`, {
     method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `offboarding-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, reason: "Synthetic departure", startDate: "2026-05-01", dueDate: "2026-05-15" })

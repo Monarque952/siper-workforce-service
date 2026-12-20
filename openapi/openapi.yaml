@@ -1638,6 +1638,8 @@ components:
         type: { type: string, enum: [ANNUAL, SICK, FAMILY, MATERNITY, OTHER] }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
+        holidayCalendarId: { $ref: '#/components/schemas/OptionalId' }
+        supportingDocumentId: { $ref: '#/components/schemas/OptionalId' }
         reason: { type: string, maxLength: 1000 }
     LeaveRequestPatch:
       type: object
@@ -1645,6 +1647,7 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+        supportingDocumentId: { $ref: '#/components/schemas/OptionalId' }
         reason: { type: [string, 'null'], maxLength: 1000 }
     LeaveRequest:
       type: object

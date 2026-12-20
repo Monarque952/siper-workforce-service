@@ -105,13 +105,13 @@ export const attendancePage = page.extend({
 const leaveType = z.enum(["ANNUAL", "SICK", "FAMILY", "MATERNITY", "OTHER"]);
 const leaveStatus = z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]);
 export const leaveInput = z.object({
-  employeeId: id, type: leaveType, startDate: day, endDate: day, holidayCalendarId: id.optional(), reason: z.string().trim().max(1000).optional()
+  employeeId: id, type: leaveType, startDate: day, endDate: day, holidayCalendarId: id.optional(), supportingDocumentId: id.optional(), reason: z.string().trim().max(1000).optional()
 }).strict().superRefine((value, context) => {
   if (value.endDate < value.startDate) {
     context.addIssue({ code: "custom", path: ["endDate"], message: "End date must be on or after start date" });
   }
 });
-export const leavePatch = z.object({ status: leaveStatus, reason: z.string().trim().max(1000).nullable().optional() }).strict();
+export const leavePatch = z.object({ status: leaveStatus, supportingDocumentId: id.nullable().optional(), reason: z.string().trim().max(1000).nullable().optional() }).strict();
 export const leavePage = page.extend({
   employeeId: id.optional(), dateFrom: day.optional(), dateTo: day.optional(), status: leaveStatus.optional()
 }).superRefine((value, context) => {
@@ -635,16 +635,16 @@ export async function deleteAttendance(db: Db, access: Access, attendanceId: str
 }
 
 const leaveSelect = {
-  id: true, employeeId: true, type: true, startDate: true, endDate: true, holidayCalendarId: true, reason: true, status: true,
+  id: true, employeeId: true, type: true, startDate: true, endDate: true, holidayCalendarId: true, supportingDocumentId: true, reason: true, status: true,
   employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
 } as const;
 
-function leaveResult(row: { id: string; employeeId: string; type: string; startDate: Date; endDate: Date; holidayCalendarId: string | null; reason: string | null; status: string; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+function leaveResult(row: { id: string; employeeId: string; type: string; startDate: Date; endDate: Date; holidayCalendarId: string | null; supportingDocumentId: string | null; reason: string | null; status: string; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
   return {
     id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
     firstName: row.employee.firstName, lastName: row.employee.lastName, establishmentId: row.employee.establishmentId,
     type: row.type, startDate: row.startDate.toISOString().slice(0, 10), endDate: row.endDate.toISOString().slice(0, 10),
-    holidayCalendarId: row.holidayCalendarId, reason: row.reason, status: row.status
+    holidayCalendarId: row.holidayCalendarId, supportingDocumentId: row.supportingDocumentId, reason: row.reason, status: row.status
   };
 }
 
@@ -673,10 +673,11 @@ export function createLeaveRequest(db: Db, access: Access, key: string, input: z
     await ensureLeaveDoesNotOverlap(db, access.organizationId, input.employeeId,
       new Date(`${input.startDate}T00:00:00.000Z`), new Date(`${input.endDate}T00:00:00.000Z`));
     if (input.holidayCalendarId && !await db.holidayCalendar.findFirst({ where: { id: input.holidayCalendarId, organizationId: access.organizationId, active: true }, select: { id: true } })) throw new ApiError(422, "invalid_reference");
+    if (input.supportingDocumentId && !await db.employeeDocument.findFirst({ where: { id: input.supportingDocumentId, organizationId: access.organizationId, employeeId: input.employeeId, deletedAt: null, status: { notIn: ["REJECTED", "EXPIRED"] } }, select: { id: true } })) throw new ApiError(422, "invalid_reference");
     await db.leaveRequest.create({
       data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
         type: input.type, startDate: new Date(`${input.startDate}T00:00:00.000Z`),
-        endDate: new Date(`${input.endDate}T00:00:00.000Z`), holidayCalendarId: input.holidayCalendarId, reason: input.reason }, select: { id: true }
+        endDate: new Date(`${input.endDate}T00:00:00.000Z`), holidayCalendarId: input.holidayCalendarId, supportingDocumentId: input.supportingDocumentId, reason: input.reason }, select: { id: true }
     });
   });
 }
@@ -712,9 +713,10 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   input: z.infer<typeof leavePatch>) {
   const current = await db.leaveRequest.findFirst({
     where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) },
-    select: { status: true, employeeId: true, type: true, holidayCalendarId: true, startDate: true, endDate: true }
+    select: { status: true, employeeId: true, type: true, holidayCalendarId: true, supportingDocumentId: true, startDate: true, endDate: true }
   });
   if (!current) throw new ApiError(404, "not_found");
+  if (input.supportingDocumentId && !await db.employeeDocument.findFirst({ where: { id: input.supportingDocumentId, organizationId: access.organizationId, employeeId: current.employeeId, deletedAt: null, status: { notIn: ["REJECTED", "EXPIRED"] } }, select: { id: true } })) throw new ApiError(422, "invalid_reference");
   const transitions: Record<string, string[]> = {
     PENDING: ["PENDING", "APPROVED", "REJECTED", "CANCELLED"],
     APPROVED: ["APPROVED", "CANCELLED"], REJECTED: ["REJECTED"], CANCELLED: ["CANCELLED"]
@@ -734,7 +736,7 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
     throw new ApiError(409, "leave_balance_insufficient");
   }
   const row = await db.leaveRequest.update({
-    where: { id: leaveId }, data: { status: input.status, reason: input.reason === undefined ? undefined : input.reason }, select: leaveSelect
+    where: { id: leaveId }, data: { status: input.status, supportingDocumentId: input.supportingDocumentId === undefined ? undefined : input.supportingDocumentId, reason: input.reason === undefined ? undefined : input.reason }, select: leaveSelect
   });
   if (balance && input.status === "APPROVED" && current.status !== "APPROVED") {
     await db.leaveBalance.update({ where: { id: balance.id }, data: { usedDays: { increment: days } } });

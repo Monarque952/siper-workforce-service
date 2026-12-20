@@ -10,7 +10,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Memberships | List and detail; create idempotently; assign permissions and establishment grants; activate/revoke | Complete |
 | Contracts | List, detail and create idempotently; update end date/status; reject overlapping active history; terminate without deletion | Complete |
 | Attendance | Filtered list and detail; create idempotently; correct check-in/out, status and notes; logical delete | Complete |
-| Leave | Filtered-overlap list and detail; reject overlapping active requests; create idempotently; approve, reject or cancel through explicit transitions | Complete |
+| Leave | Filtered-overlap list and detail; reject overlapping active requests; optional holiday calendar and supporting document; create idempotently; approve, reject or cancel through explicit transitions | Complete |
 | Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile; logical delete | Complete |
 | Recruiting | Requisitions, candidates and applications; idempotent creation; scoped listing/detail; lifecycle-safe archive/cancel/withdraw; validated pipeline transitions | Complete for recruiting core v1 |
 | Onboarding | Employee onboarding cases and tasks; due dates; idempotent creation; explicit case/task transitions; completion blocked while tasks remain open | Complete for onboarding core v1 |
