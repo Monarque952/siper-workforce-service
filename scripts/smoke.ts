@@ -595,6 +595,16 @@ try {
   assert.equal((await fetch(`${demo.url}/api/v1/training-sessions/${trainingSession.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" }) })).status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/training-sessions/${trainingSession.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
   assert.equal((await fetch(`${demo.url}/api/v1/training-courses/${course.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+  const certificationCreated = await fetch(`${demo.url}/api/v1/training-certifications`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `certification-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, name: "Synthetic first aid", issuer: "Synthetic Institute", issuedAt: "2026-01-15", expiresAt: "2027-01-15" }) });
+  assert.equal(certificationCreated.status, 201);
+  const certification = await certificationCreated.json() as { id: string };
+  const renewalCreated = await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}/renewals`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `renewal-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ issuedAt: "2027-01-16", expiresAt: "2028-01-15" }) });
+  assert.equal(renewalCreated.status, 201);
+  const renewalList = await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}/renewals`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(renewalList.status, 200);
+  assert.equal((await renewalList.json() as { length: number }).length, 1);
+  assert.equal((await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
 
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;

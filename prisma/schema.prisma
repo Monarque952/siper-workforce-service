@@ -43,6 +43,8 @@ model Organization {
   trainingCourses TrainingCourse[]
   trainingSessions TrainingSession[]
   trainingEnrollments TrainingEnrollment[]
+  trainingCertifications TrainingCertification[]
+  trainingCertificationRenewals TrainingCertificationRenewal[]
 }
 
 model Establishment {
@@ -187,6 +189,12 @@ enum TrainingEnrollmentStatus {
   REGISTERED
   COMPLETED
   CANCELLED
+}
+
+enum TrainingCertificationStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
 }
 
 model HolidayCalendar {
@@ -448,6 +456,41 @@ model TrainingEnrollment {
 
   @@unique([organizationId, sessionId, employeeId])
   @@index([organizationId, employeeId, status, id])
+}
+
+model TrainingCertification {
+  id             String                     @id @default(uuid())
+  organizationId String
+  employeeId     String
+  name           String
+  issuer         String?
+  credentialCode String?
+  issuedAt       DateTime                   @db.Date
+  expiresAt      DateTime?                  @db.Date
+  status         TrainingCertificationStatus @default(ACTIVE)
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+  organization   Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee                   @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  renewals       TrainingCertificationRenewal[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, employeeId, status, id])
+  @@index([organizationId, expiresAt])
+}
+
+model TrainingCertificationRenewal {
+  id              String              @id @default(uuid())
+  organizationId  String
+  certificationId String
+  issuedAt        DateTime            @db.Date
+  expiresAt       DateTime?           @db.Date
+  createdAt       DateTime            @default(now())
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  certification   TrainingCertification @relation(fields: [organizationId, certificationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, certificationId, issuedAt])
+  @@index([organizationId, certificationId, issuedAt])
 }
 
 model ExternalIdentity {
@@ -805,6 +848,7 @@ model Employee {
   performanceGoals PerformanceGoal[]
   performanceReviews PerformanceReview[]
   trainingEnrollments TrainingEnrollment[]
+  trainingCertifications TrainingCertification[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)

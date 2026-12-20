@@ -50,10 +50,9 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 
 ## Next increments
 
-1. Add training certifications and renewals.
-2. Deliver expenses and workforce planning cores.
-3. Add workflow/notification, bulk import/export and webhook foundations.
-4. Qualify the live Monarque Auth contract and operational readiness in parallel.
-5. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
+1. Deliver expenses and workforce planning cores.
+2. Add workflow/notification, bulk import/export and webhook foundations.
+3. Qualify the live Monarque Auth contract and operational readiness in parallel.
+4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
 
 The delivered result is merged to `main` and validated in GitHub Actions. Functional completeness is separate from live Monarque Auth qualification, deployment, secrets, backups, observability, retention and incident procedures.
