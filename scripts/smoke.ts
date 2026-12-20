@@ -605,7 +605,7 @@ try {
   assert.equal((await renewalList.json() as { length: number }).length, 1);
   assert.equal((await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
-  const reportCreated = await fetch(`${demo.url}/api/v1/expense-reports`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `expense-report-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, title: "Synthetic client visit", currency: "EUR" }) });
+  const reportCreated = await fetch(`${demo.url}/api/v1/expense-reports`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `expense-report-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, title: "Synthetic client visit", currency: "EUR", receiptReference: "receipt://synthetic/expense-1" }) });
   assert.equal(reportCreated.status, 201);
   const report = await reportCreated.json() as { id: string };
   assert.equal((await fetch(`${demo.url}/api/v1/expense-reports/${report.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 400);
@@ -614,7 +614,9 @@ try {
   const item = await expenseItem.json() as { id: string };
   const submittedReport = await fetch(`${demo.url}/api/v1/expense-reports/${report.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) });
   assert.equal(submittedReport.status, 200);
-  assert.equal((await fetch(`${demo.url}/api/v1/expense-reports/${report.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
+  const approvedReport = await fetch(`${demo.url}/api/v1/expense-reports/${report.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED", accountingExportReference: "ACC-SMOKE-001" }) });
+  assert.equal(approvedReport.status, 200);
+  assert.equal((await approvedReport.json() as { approvedByMembershipId: string; accountingExportReference: string }).accountingExportReference, "ACC-SMOKE-001");
   assert.equal((await fetch(`${demo.url}/api/v1/expense-reports/${report.id}/items/${item.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ amountMinor: 5000 }) })).status, 409);
   assert.equal((await fetch(`${demo.url}/api/v1/expense-reports/${report.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "REIMBURSED" }) })).status, 200);
   const planCreated = await fetch(`${demo.url}/api/v1/workforce-plans`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `plan-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ year: 2027, budgetMinor: 25000000, plannedHeadcount: 12 }) });
@@ -632,6 +634,12 @@ try {
   assert.equal((await fetch(`${demo.url}/api/v1/succession-plans/${succession.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ readiness: "READY" }) })).status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/succession-plans/${succession.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/succession-plans/${succession.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
+  const travelCreated = await fetch(`${demo.url}/api/v1/travel-requests`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `travel-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, purpose: "Synthetic client mission", origin: "Lyon", destination: "Paris", startDate: "2027-04-01", endDate: "2027-04-02", estimatedAmountMinor: 18000, currency: "EUR" }) });
+  assert.equal(travelCreated.status, 201);
+  const travel = await travelCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/travel-requests/${travel.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/travel-requests/${travel.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/travel-requests/${travel.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ destination: "Berlin" }) })).status, 409);
 
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;

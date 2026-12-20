@@ -50,6 +50,7 @@ model Organization {
   workforcePlans WorkforcePlan[]
   workforceOpenings WorkforceOpening[]
   successionPlans SuccessionPlan[]
+  travelRequests TravelRequest[]
 }
 
 model Establishment {
@@ -232,6 +233,14 @@ enum SuccessionReadiness {
 enum SuccessionPlanStatus {
   ACTIVE
   ARCHIVED
+}
+
+enum TravelRequestStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CANCELLED
 }
 
 model HolidayCalendar {
@@ -540,6 +549,10 @@ model ExpenseReport {
   submittedAt    DateTime?
   approvedAt     DateTime?
   reimbursedAt   DateTime?
+  receiptReference String?
+  accountingExportReference String?
+  approvedByMembershipId String?
+  reimbursedByMembershipId String?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -621,6 +634,29 @@ model SuccessionPlan {
   @@unique([organizationId, id])
   @@index([organizationId, incumbentEmployeeId, status, id])
   @@index([organizationId, readiness, targetDate])
+}
+
+model TravelRequest {
+  id             String             @id @default(uuid())
+  organizationId String
+  employeeId     String
+  purpose        String
+  origin         String
+  destination    String
+  startDate      DateTime           @db.Date
+  endDate        DateTime           @db.Date
+  estimatedAmountMinor Int
+  currency       String             @default("EUR")
+  status         TravelRequestStatus @default(DRAFT)
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee           @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, employeeId, status, startDate, id])
 }
 
 model ExternalIdentity {
@@ -982,6 +1018,7 @@ model Employee {
   expenseReports ExpenseReport[]
   successionIncumbents SuccessionPlan[] @relation("SuccessionIncumbent")
   successionSuccessors SuccessionPlan[] @relation("SuccessionSuccessor")
+  travelRequests TravelRequest[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)

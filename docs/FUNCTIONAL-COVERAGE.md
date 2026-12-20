@@ -25,8 +25,8 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Shifts | Reusable shift templates, dated employee assignments, lifecycle states and duplicate-date prevention | Complete for shift core v1; rotation optimization and attendance reconciliation pending |
 | Performance | Employee goals with progress/lifecycle and review workflow with rating/feedback | Complete for performance core v1; calibration, 360 feedback and improvement plans pending |
 | Training | Course catalog, scheduled sessions, capacity-aware enrollments, certifications and renewal history | Complete for training core v1; learning-provider integrations pending |
-| Expenses | Expense reports, itemized amounts, approval/rejection and reimbursement lifecycle | Complete for expense core v1; receipt storage and payment-provider integration pending |
-| Workforce planning | Annual budgets, planned headcount, approved plans, planned position openings and succession readiness | Complete for planning core v1; forecasting and compensation linkage pending |
+| Expenses | Expense reports, itemized amounts, receipt/accounting references, approval/rejection and reimbursement lifecycle | Complete for expense core v1; binary receipt storage and payment-provider integration pending |
+| Workforce planning | Annual budgets, planned headcount, approved plans, planned position openings, succession readiness and travel requests | Complete for planning core v1; forecasting and compensation linkage pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
 
