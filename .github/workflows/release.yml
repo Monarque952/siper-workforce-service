@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifact
-          cp -R dist prisma package.json package-lock.json README.md docs/API.md openapi artifact/
+          cp -R dist prisma package.json package-lock.json README.md LICENSE .env.example docs openapi artifact/
           tar -czf siper-workforce-service-${GITHUB_REF_NAME}.tar.gz -C artifact .
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
