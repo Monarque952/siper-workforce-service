@@ -512,6 +512,85 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/dependents:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listDependents
+      summary: List visible dependents
+      description: Requires hr:dependents:read. This sensitive resource is filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Dependent page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependentPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createDependent
+      summary: Create a dependent record
+      description: Requires hr:dependents:write and access to the employee's establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DependentInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dependents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      operationId: updateDependent
+      summary: Update a dependent record
+      description: Requires hr:dependents:write and access to the employee's establishment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DependentPatch' }
+      responses:
+        '200':
+          description: Updated dependent record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dependent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -869,6 +948,49 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/LeaveRequest' }
+    DependentInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, firstName, lastName, relation]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
+        birthDate: { type: string, format: date }
+        isEligible: { type: boolean, default: true }
+    DependentPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
+        birthDate: { type: [string, 'null'], format: date }
+        isEligible: { type: boolean }
+    Dependent:
+      type: object
+      required: [id, employeeId, employeeNumber, employeeFirstName, employeeLastName, establishmentId, firstName, lastName, relation, birthDate, isEligible]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        employeeFirstName: { type: string }
+        employeeLastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        firstName: { type: string }
+        lastName: { type: string }
+        relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
+        birthDate: { type: [string, 'null'], format: date }
+        isEligible: { type: boolean }
+    DependentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Dependent' }
     Employee:
       type: object
       additionalProperties: false

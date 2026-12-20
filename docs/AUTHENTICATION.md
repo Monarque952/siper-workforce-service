@@ -52,7 +52,7 @@ Register an ExternalIdentity with the exact issuer, subject and kind. The `POST 
 - `hr:reports:read`
 - `hr:admin`
 
-These are SIPER-owned permissions, not assumptions about claims emitted by Monarque Auth. Sensitive dependent and contract fields must be selected and authorized explicitly; broad employee-list responses must not include them.
+These are SIPER-owned permissions, not assumptions about claims emitted by Monarque Auth. Sensitive dependent and contract fields must be selected and authorized explicitly; broad employee-list responses must not include them. Dependent routes require their dedicated permission and establishment scope.
 
 ## Standalone mode
 

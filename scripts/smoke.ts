@@ -137,6 +137,24 @@ try {
   });
   assert.equal(leaveInvalidTransition.status, 409);
 
+  const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
+  const dependentKey = `dependent-${startedAt}`;
+  const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);
+  const dependentCreated = await fetch(`${demo.url}/api/v1/dependents`, {
+    method: "POST", headers: { ...dependentHeaders, "Content-Type": "application/json" }, body: JSON.stringify(dependentPayload)
+  });
+  assert.equal(dependentCreated.status, 201);
+  const dependent = await dependentCreated.json() as { id: string };
+  const dependentList = await fetch(`${demo.url}/api/v1/dependents?employeeId=${dependentPayload.employeeId}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(dependentList.status, 200);
+  const dependentItems = await dependentList.json() as { items: Array<{ id: string; birthDate: string | null }> };
+  assert.equal(dependentItems.items.find(item => item.id === dependent.id)?.birthDate, "2018-04-02");
+  const dependentUpdated = await fetch(`${demo.url}/api/v1/dependents/${dependent.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ isEligible: false })
+  });
+  assert.equal(dependentUpdated.status, 200);
+  assert.equal((await dependentUpdated.json() as { isEligible: boolean }).isEligible, false);
+
   const deniedWrite = await fetch(`${demo.url}/api/v1/employees`, {
     method: "POST", headers: { ...reader, "Content-Type": "application/json", "Idempotency-Key": "reader-create" },
     body: JSON.stringify({ employeeNumber: "CI-DENIED", firstName: "CI", lastName: "Denied", establishmentId: demo.north })

@@ -103,6 +103,16 @@ export const leavePage = page.extend({
     context.addIssue({ code: "custom", path: ["dateTo"], message: "dateTo must be on or after dateFrom" });
   }
 });
+const dependentRelation = z.enum(["SPOUSE", "CHILD", "OTHER"]);
+export const dependentInput = z.object({
+  employeeId: id, firstName: name, lastName: name, relation: dependentRelation,
+  birthDate: day.optional(), isEligible: z.boolean().default(true)
+}).strict();
+export const dependentPatch = z.object({
+  firstName: name.optional(), lastName: name.optional(), relation: dependentRelation.optional(),
+  birthDate: day.nullable().optional(), isEligible: z.boolean().optional()
+}).strict();
+export const dependentPage = page.extend({ employeeId: id.optional() });
 
 export async function authorize(db: Db, principal: Principal, organizationId: string, permission: string) {
   const membership = await db.membership.findFirst({
@@ -478,4 +488,52 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
     where: { id: leaveId }, data: { status: input.status, reason: input.reason === undefined ? undefined : input.reason }, select: leaveSelect
   });
   return leaveResult(row);
+}
+
+const dependentSelect = {
+  id: true, employeeId: true, firstName: true, lastName: true, relation: true, birthDate: true, isEligible: true,
+  employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
+} as const;
+
+function dependentResult(row: { id: string; employeeId: string; firstName: string; lastName: string; relation: string; birthDate: Date | null; isEligible: boolean; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+  return {
+    id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
+    employeeFirstName: row.employee.firstName, employeeLastName: row.employee.lastName,
+    establishmentId: row.employee.establishmentId, firstName: row.firstName, lastName: row.lastName,
+    relation: row.relation, birthDate: row.birthDate?.toISOString().slice(0, 10) ?? null, isEligible: row.isEligible
+  };
+}
+
+export async function dependents(db: Db, access: Access, query: z.infer<typeof dependentPage>) {
+  const { where, ...options } = paging(query);
+  const rows = await db.dependent.findMany({
+    ...options, select: dependentSelect,
+    where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, employee: employeeScope(access) }
+  });
+  return result(rows.map(dependentResult), query.limit);
+}
+
+export function createDependent(db: Db, access: Access, key: string, input: z.infer<typeof dependentInput>) {
+  return createOnce(db, access, "dependents", key, input, async resourceId => {
+    const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
+    if (!target) throw new ApiError(422, "invalid_reference");
+    await db.dependent.create({
+      data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
+        firstName: input.firstName, lastName: input.lastName, relation: input.relation,
+        birthDate: input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : undefined, isEligible: input.isEligible }, select: { id: true }
+    });
+  });
+}
+
+export async function updateDependent(db: Db, access: Access, dependentId: string,
+  input: z.infer<typeof dependentPatch>) {
+  const current = await db.dependent.findFirst({ where: { id: dependentId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { id: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  const row = await db.dependent.update({
+    where: { id: dependentId },
+    data: { firstName: input.firstName, lastName: input.lastName, relation: input.relation,
+      birthDate: input.birthDate === undefined ? undefined : input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null,
+      isEligible: input.isEligible }, select: dependentSelect
+  });
+  return dependentResult(row);
 }

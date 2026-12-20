@@ -8,8 +8,9 @@ import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
   employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
-  leaveInput, leavePage, leavePatch, leaveRequests, createLeaveRequest, membershipInput, membershipPatch,
-  memberships, namedRecord, newEmployee, page, type Access, updateAttendance, updateContract,
+  leaveInput, leavePage, leavePatch, leaveRequests, createLeaveRequest, dependentInput, dependentPage,
+  dependentPatch, dependents, createDependent, membershipInput, membershipPatch, memberships,
+  namedRecord, newEmployee, page, type Access, updateAttendance, updateContract, updateDependent,
   updateLeaveRequest, updateMembership
 } from "./workforce.js";
 
@@ -37,7 +38,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests"]
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -116,6 +117,17 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
     scoped(request, "hr:leave:write", (tx, access) =>
       updateLeaveRequest(tx, access, id.parse(request.params.id), leavePatch.parse(request.body))));
+  app.get("/api/v1/dependents", request => scoped(request, "hr:dependents:read",
+    (tx, access) => dependents(tx, access, dependentPage.parse(request.query))));
+  app.post("/api/v1/dependents", async (request, reply) => {
+    const created = await scoped(request, "hr:dependents:write", (tx, access) =>
+      createDependent(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        dependentInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/dependents/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
+    scoped(request, "hr:dependents:write", (tx, access) =>
+      updateDependent(tx, access, id.parse(request.params.id), dependentPatch.parse(request.body))));
   return app;
 }
 

@@ -4,7 +4,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 ## Current state
 
-**Overall product progress: 90%**
+**Overall product progress: 95%**
 
 **First API delivery: 100%**
 
@@ -18,7 +18,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Contracts | 10% | 100% | 10% | Create, list, scoped access, date validation, idempotency and status updates |
 | Attendance and absences | 10% | 100% | 10% | Create, list, establishment scoping, date filtering, idempotency and corrections |
 | Leave requests | 5% | 100% | 5% | Create, list, date filtering, idempotency and explicit status transitions |
-| Dependents | 5% | 0% | 0% | Planned |
+| Dependents | 5% | 100% | 5% | Sensitive scoped records, idempotent creation, listing and eligibility updates |
 | Reports | 5% | 0% | 0% | Planned |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
 
@@ -36,10 +36,10 @@ The percentages below use a fixed product weighting. They describe implementatio
 - contract creation, listing and lifecycle status updates.
 - attendance creation, date filtering and corrections.
 - leave creation, filtered listing and decision transitions.
+- dependent creation, sensitive listing and eligibility updates.
 
 ## Next increments
 
-1. Add dependent data with explicit sensitive-field authorization.
-2. Add reports and qualify the live Monarque Auth contract.
+1. Add reports and qualify the live Monarque Auth contract.
 
 The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.
