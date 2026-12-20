@@ -694,7 +694,7 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   input: z.infer<typeof leavePatch>) {
   const current = await db.leaveRequest.findFirst({
     where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) },
-    select: { status: true, employeeId: true, startDate: true, endDate: true }
+    select: { status: true, employeeId: true, type: true, startDate: true, endDate: true }
   });
   if (!current) throw new ApiError(404, "not_found");
   const transitions: Record<string, string[]> = {
@@ -705,9 +705,24 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   if (input.status === "APPROVED") {
     await ensureLeaveDoesNotOverlap(db, access.organizationId, current.employeeId, current.startDate, current.endDate, leaveId);
   }
+  const days = Math.floor((current.endDate.getTime() - current.startDate.getTime()) / 86_400_000) + 1;
+  const year = current.startDate.getUTCFullYear();
+  const balance = await db.leaveBalance.findFirst({
+    where: { organizationId: access.organizationId, employeeId: current.employeeId, year, policy: { type: current.type, active: true } },
+    orderBy: { updatedAt: "desc" }, select: { id: true, allocatedDays: true, carriedDays: true, usedDays: true }
+  });
+  if (balance && input.status === "APPROVED" && current.status !== "APPROVED"
+      && balance.usedDays + days > balance.allocatedDays + balance.carriedDays) {
+    throw new ApiError(409, "leave_balance_insufficient");
+  }
   const row = await db.leaveRequest.update({
     where: { id: leaveId }, data: { status: input.status, reason: input.reason === undefined ? undefined : input.reason }, select: leaveSelect
   });
+  if (balance && input.status === "APPROVED" && current.status !== "APPROVED") {
+    await db.leaveBalance.update({ where: { id: balance.id }, data: { usedDays: { increment: days } } });
+  } else if (balance && current.status === "APPROVED" && input.status === "CANCELLED") {
+    await db.leaveBalance.update({ where: { id: balance.id }, data: { usedDays: { decrement: days } } });
+  }
   return leaveResult(row);
 }
 
