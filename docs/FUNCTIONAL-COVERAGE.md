@@ -29,6 +29,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Workforce planning | Annual budgets, planned headcount, approved plans, planned position openings, succession readiness and travel requests | Complete for planning core v1; forecasting and compensation linkage pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
+| Compensation and payroll foundation | Effective-dated compensation history, explicit payroll configuration gate, periods, immutable inputs, blocked result records, append-only corrections, payslip metadata and provider-transfer metadata | Foundation complete; jurisdictional calculation intentionally gated |
 
 ## Intentional boundaries
 
@@ -39,4 +40,4 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 ## Verification
 
-The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, lifecycle deletion, leave overlap filtering, holiday-aware consumption, schedule assignment overlap prevention, overtime summary calculation, telework approval/limit enforcement, shift assignment lifecycle, goal completion guards, review acknowledgement, training session capacity, enrollment completion, certification renewal history, expense itemization and approval guards, workforce plan approval and opening lifecycle, and invalid transition denial. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.
+The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, lifecycle deletion, leave overlap filtering, holiday-aware consumption, schedule assignment overlap prevention, overtime summary calculation, telework approval/limit enforcement, shift assignment lifecycle, goal completion guards, review acknowledgement, training session capacity, enrollment completion, certification renewal history, expense itemization and approval guards, workforce plan approval and opening lifecycle, invalid transition denial, and payroll foundation guards. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.

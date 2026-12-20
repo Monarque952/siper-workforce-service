@@ -8,7 +8,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 **First API delivery: 100%**
 
-**Expanded SIRH roadmap: approximately 60% of the functional core**
+**Expanded SIRH roadmap: approximately 65% of the functional core**
 
 | Area | Weight | Completion | Contribution | Evidence |
 |---|---:|---:|---:|---|
@@ -24,7 +24,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
 
-The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance and the training core are delivered incrementally; payroll, expenses, workforce planning, certifications, workflow automation, bulk integrations and webhooks remain to be built or gated by business decisions.
+The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance, training, expenses, workforce planning and the jurisdiction-neutral payroll foundation are delivered incrementally; jurisdictional payroll calculation, provider adapters, workflow automation, bulk integrations and webhooks remain to be built or gated by business decisions.
 
 ## Delivered in PR #1
 
@@ -50,7 +50,7 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 
 ## Next increments
 
-1. Deliver workforce forecasting and compensation linkage.
+1. Select and validate the payroll jurisdiction, provider and ruleset, then implement synthetic compliance calculations.
 2. Add workflow/notification, bulk import/export and webhook foundations.
 3. Qualify the live Monarque Auth contract and operational readiness in parallel.
 4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
