@@ -49,6 +49,7 @@ model Organization {
   expenseItems ExpenseItem[]
   workforcePlans WorkforcePlan[]
   workforceOpenings WorkforceOpening[]
+  workforceScenarios WorkforceScenario[]
   successionPlans SuccessionPlan[]
   travelRequests TravelRequest[]
 }
@@ -222,6 +223,12 @@ enum WorkforceOpeningStatus {
   OPEN
   FILLED
   CANCELLED
+}
+
+enum WorkforceScenarioStatus {
+  DRAFT
+  SELECTED
+  ARCHIVED
 }
 
 enum SuccessionReadiness {
@@ -553,6 +560,10 @@ model ExpenseReport {
   accountingExportReference String?
   approvedByMembershipId String?
   reimbursedByMembershipId String?
+  receiptObjectKey String?
+  receiptSha256 String?
+  receiptContentType String?
+  receiptSizeBytes Int?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -587,11 +598,14 @@ model WorkforcePlan {
   year             Int
   budgetMinor      Int
   plannedHeadcount Int
+  approvedByMembershipId String?
+  exportReference String?
   status           WorkforcePlanStatus @default(DRAFT)
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   openings         WorkforceOpening[]
+  scenarios        WorkforceScenario[]
 
   @@unique([organizationId, year])
   @@unique([organizationId, id])
@@ -613,6 +627,24 @@ model WorkforceOpening {
 
   @@unique([organizationId, id])
   @@index([organizationId, planId, status, targetDate, id])
+}
+
+model WorkforceScenario {
+  id               String                @id @default(uuid())
+  organizationId   String
+  planId           String
+  name             String
+  budgetMinor      Int
+  plannedHeadcount Int
+  status           WorkforceScenarioStatus @default(DRAFT)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan             WorkforcePlan         @relation(fields: [organizationId, planId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, planId, name])
+  @@index([organizationId, planId, status, id])
 }
 
 model SuccessionPlan {
@@ -650,6 +682,8 @@ model TravelRequest {
   status         TravelRequestStatus @default(DRAFT)
   submittedAt    DateTime?
   approvedAt     DateTime?
+  approvedByMembershipId String?
+  accountingExportReference String?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
