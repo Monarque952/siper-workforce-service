@@ -580,6 +580,22 @@ try {
   assert.equal(reviewAcknowledged.status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/performance-reviews/${review.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
 
+  const courseCreated = await fetch(`${demo.url}/api/v1/training-courses`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `course-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ code: `SMOKE-${startedAt}`, title: "Synthetic safety training" }) });
+  assert.equal(courseCreated.status, 201);
+  const course = await courseCreated.json() as { id: string };
+  const sessionCreated = await fetch(`${demo.url}/api/v1/training-sessions`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `session-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ courseId: course.id, startsAt: "2027-01-10T09:00:00Z", endsAt: "2027-01-10T11:00:00Z", capacity: 1 }) });
+  assert.equal(sessionCreated.status, 201);
+  const trainingSession = await sessionCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/training-sessions/${trainingSession.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "OPEN" }) })).status, 200);
+  const enrollmentCreated = await fetch(`${demo.url}/api/v1/training-enrollments`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `enrollment-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: trainingSession.id, employeeId: visibleBody.items[0]!.id }) });
+  assert.equal(enrollmentCreated.status, 201);
+  const enrollment = await enrollmentCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/training-enrollments/${enrollment.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/training-enrollments/${enrollment.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
+  assert.equal((await fetch(`${demo.url}/api/v1/training-sessions/${trainingSession.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/training-sessions/${trainingSession.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
+  assert.equal((await fetch(`${demo.url}/api/v1/training-courses/${course.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);
