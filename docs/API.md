@@ -2,6 +2,8 @@
 
 The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints. The public process heartbeat is `GET /health`; deployment readiness (including a database probe) is `GET /health/ready`. The public resource index is `GET /api/v1`.
 
+Payroll endpoints are intentionally jurisdiction-gated. The configuration, compensation, period, input, result, correction and payslip metadata endpoints are available, but calculation remains explicitly blocked until an approved jurisdiction/provider ruleset is configured; SIPER does not invent tax or social-contribution rules.
+
 ## Business operations
 
 Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.

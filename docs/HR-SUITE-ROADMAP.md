@@ -101,7 +101,17 @@ Exit criteria: every financial or planning decision has an approver, an audit tr
 
 This phase is deliberately gated by a jurisdiction decision. Payroll rules, taxes, social contributions, payslip contents, retention periods and legal declarations cannot be safely generalized.
 
-Deliverables after the jurisdiction/provider decision:
+The implementation begins with a jurisdiction-neutral foundation. It deliberately refuses to produce a legally meaningful payroll result until a validated jurisdiction, provider and ruleset are configured.
+
+Delivered in the neutral foundation:
+
+- effective-dated compensation records with overlap prevention and lifecycle states;
+- payroll configuration records with explicit draft/active/retired states;
+- payroll periods, immutable inputs, result records, append-only corrections and payslip object metadata;
+- transfer metadata primitives for future provider import/export adapters;
+- explicit blocked calculation results and approval guards when no jurisdictional ruleset exists.
+
+Remaining after the jurisdiction/provider decision:
 
 - effective-dated salary and compensation history;
 - bonuses, allowances, deductions and benefits;
