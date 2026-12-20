@@ -7,8 +7,89 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Organization {
+  id             String          @id @default(uuid())
+  name           String
+  active         Boolean         @default(true)
+  establishments Establishment[]
+  departments    Department[]
+  positions      Position[]
+  memberships    Membership[]
+  employees      Employee[]
+}
+
+model Establishment {
+  id             String               @id @default(uuid())
+  organizationId String
+  name           String
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  employees      Employee[]
+  grants         EstablishmentGrant[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+enum PrincipalKind {
+  HUMAN
+  SERVICE
+}
+
+model ExternalIdentity {
+  id          String        @id @default(uuid())
+  issuer      String
+  subject     String
+  kind        PrincipalKind
+  active      Boolean       @default(true)
+  memberships Membership[]
+
+  @@unique([issuer, subject])
+}
+
+model Membership {
+  id                String               @id @default(uuid())
+  identityId        String
+  organizationId    String
+  employeeId        String?
+  active            Boolean              @default(false)
+  allEstablishments Boolean              @default(false)
+  permissions       String[]             @default([])
+  identity          ExternalIdentity     @relation(fields: [identityId], references: [id])
+  organization      Organization         @relation(fields: [organizationId], references: [id])
+  employee          Employee?            @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  grants            EstablishmentGrant[]
+  receipts          CreationReceipt[]
+
+  @@unique([organizationId, identityId])
+  @@unique([organizationId, id])
+  @@unique([organizationId, employeeId])
+}
+
+model EstablishmentGrant {
+  organizationId  String
+  membershipId    String
+  establishmentId String
+  membership      Membership    @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  establishment   Establishment @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, membershipId, establishmentId])
+}
+
+model CreationReceipt {
+  organizationId String
+  membershipId   String
+  operation      String
+  key            String
+  requestHash    String
+  resourceId     String
+  createdAt      DateTime   @default(now())
+  membership     Membership @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, membershipId, operation, key])
+}
+
 model Employee {
-  id              String       @id @default(uuid())
+  id              String         @id @default(uuid())
   organizationId  String
   establishmentId String?
   employeeNumber  String
@@ -16,101 +97,150 @@ model Employee {
   lastName        String
   email           String?
   phone           String?
-  birthDate       DateTime?
+  birthDate       DateTime?      @db.Date
   status          EmployeeStatus @default(ACTIVE)
   departmentId    String?
   positionId      String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
   contracts       Contract[]
   attendances     Attendance[]
   leaveRequests   LeaveRequest[]
   dependents      Dependent[]
-  externalIdentities ExternalIdentity[]
-  department      Department?  @relation(fields: [departmentId], references: [id])
-  position        Position?    @relation(fields: [positionId], references: [id])
+  membership      Membership?
+  organization    Organization   @relation(fields: [organizationId], references: [id])
+  establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  department      Department?    @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  position        Position?      @relation(fields: [organizationId, positionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
   @@unique([organizationId, employeeNumber])
+  @@index([organizationId, establishmentId, id])
 }
 
 model Department {
-  id        String     @id @default(uuid())
+  id             String       @id @default(uuid())
   organizationId String
-  name      String
-  createdAt DateTime   @default(now())
-  employees Employee[]
+  name           String
+  createdAt      DateTime     @default(now())
+  employees      Employee[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
   @@unique([organizationId, name])
 }
 
 model Position {
-  id        String     @id @default(uuid())
+  id             String       @id @default(uuid())
   organizationId String
-  name      String
-  createdAt DateTime   @default(now())
-  employees Employee[]
+  name           String
+  createdAt      DateTime     @default(now())
+  employees      Employee[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
   @@unique([organizationId, name])
 }
 
-model ExternalIdentity {
-  id         String   @id @default(uuid())
-  organizationId String
-  provider    String
-  subject     String
-  employeeId  String
-  employee    Employee @relation(fields: [employeeId], references: [id])
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  @@unique([organizationId, provider, subject])
-  @@unique([organizationId, provider, employeeId])
-}
-
 model Contract {
-  id         String       @id @default(uuid())
-  employeeId String
-  type       ContractType
-  startDate  DateTime
-  endDate    DateTime?
-  status     ContractStatus @default(ACTIVE)
-  employee   Employee     @relation(fields: [employeeId], references: [id])
+  id             String         @id @default(uuid())
+  employeeId     String
+  type           ContractType
+  startDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date
+  status         ContractStatus @default(ACTIVE)
+  organizationId String
+  employee       Employee       @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId])
 }
 
 model Attendance {
-  id         String     @id @default(uuid())
-  employeeId String
-  date       DateTime
-  checkIn    DateTime?
-  checkOut   DateTime?
-  status     AttendanceStatus
-  note       String?
-  employee   Employee   @relation(fields: [employeeId], references: [id])
+  id             String           @id @default(uuid())
+  employeeId     String
+  date           DateTime         @db.Date
+  checkIn        DateTime?
+  checkOut       DateTime?
+  status         AttendanceStatus
+  note           String?
+  organizationId String
+  employee       Employee         @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
   @@unique([employeeId, date])
+  @@index([organizationId, employeeId])
 }
 
 model LeaveRequest {
-  id         String       @id @default(uuid())
-  employeeId String
-  type       LeaveType
-  startDate  DateTime
-  endDate    DateTime
-  reason     String?
-  status     LeaveStatus   @default(PENDING)
-  employee   Employee      @relation(fields: [employeeId], references: [id])
+  id             String      @id @default(uuid())
+  employeeId     String
+  type           LeaveType
+  startDate      DateTime    @db.Date
+  endDate        DateTime    @db.Date
+  reason         String?
+  status         LeaveStatus @default(PENDING)
+  organizationId String
+  employee       Employee    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId])
 }
 
 model Dependent {
-  id         String       @id @default(uuid())
-  employeeId String
-  firstName  String
-  lastName   String
-  relation   DependentRelation
-  birthDate  DateTime?
-  isEligible Boolean      @default(true)
-  employee   Employee    @relation(fields: [employeeId], references: [id])
+  id             String            @id @default(uuid())
+  employeeId     String
+  firstName      String
+  lastName       String
+  relation       DependentRelation
+  birthDate      DateTime?         @db.Date
+  isEligible     Boolean           @default(true)
+  organizationId String
+  employee       Employee          @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId])
 }
 
-enum EmployeeStatus { ACTIVE INACTIVE SUSPENDED }
-enum ContractType { PERMANENT FIXED_TERM INTERNSHIP OTHER }
-enum ContractStatus { ACTIVE EXPIRED TERMINATED }
-enum AttendanceStatus { PRESENT ABSENT LATE EXCUSED }
-enum LeaveType { ANNUAL SICK FAMILY MATERNITY OTHER }
-enum LeaveStatus { PENDING APPROVED REJECTED CANCELLED }
-enum DependentRelation { SPOUSE CHILD OTHER }
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum ContractType {
+  PERMANENT
+  FIXED_TERM
+  INTERNSHIP
+  OTHER
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  FAMILY
+  MATERNITY
+  OTHER
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum DependentRelation {
+  SPOUSE
+  CHILD
+  OTHER
+}

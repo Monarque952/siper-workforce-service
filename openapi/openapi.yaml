@@ -2,55 +2,244 @@ openapi: 3.1.0
 info:
   title: SIPER Workforce API
   version: 0.1.0
-  description: Versioned API boundary for an autonomous workforce administration service.
+  description: >-
+    The API validates a bearer access token for siper-api. Human clients require
+    siper:access and service clients require siper:service. SIPER resolves local
+    permissions and establishment access per request. Responses carry X-Correlation-Id.
 servers:
-  - url: https://{host}
-    variables:
-      host:
-        default: api.example.com
+  - url: /
 security:
   - bearerAuth: []
 paths:
   /health:
     get:
       security: []
-      summary: Service health
+      summary: Process liveness
       responses:
         '200':
-          description: Healthy service
+          description: Running process
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
+                type: object
+                required: [service, status, version]
+                properties:
+                  service: { type: string }
+                  status: { const: ok }
+                  version: { type: string }
   /api/v1:
     get:
-      summary: API index
+      security: []
+      summary: Public resource index
       responses:
         '200':
-          description: Available resources
-  /api/v1/employees:
+          description: Registered business resources
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, version, resources]
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  resources: { type: array, items: { type: string } }
+  /api/v1/establishments:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
     get:
-      summary: List employees visible to the caller
+      summary: List visible establishments
+      description: Requires hr:organization:read in the selected organization.
       parameters:
-        - $ref: '#/components/parameters/TenantId'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Bounded employee list
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     post:
-      summary: Create an employee record
+      summary: Create a record in establishments
+      description: Requires hr:organization:write across the entire organization.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedRecord' }
       responses:
         '201':
-          description: Employee created
-        '409':
-          description: Idempotency or uniqueness conflict
+          description: Created or replayed from a matching receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/departments:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      summary: List visible departments
+      description: Requires hr:organization:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create a record in departments
+      description: Requires hr:organization:write across the entire organization.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedRecord' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/positions:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      summary: List visible positions
+      description: Requires hr:organization:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create a record in positions
+      description: Requires hr:organization:write across the entire organization.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedRecord' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/employees:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      summary: List visible employees
+      description: Requires hr:employees:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: establishmentId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create a record in employees
+      description: Requires hr:employees:write and access to the target establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/employees/{id}:
+    get:
+      summary: Read the directory fields of one visible employee
+      description: Requires hr:employees:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Employee directory record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth:
@@ -62,7 +251,8 @@ components:
       name: X-Tenant-Id
       in: header
       required: true
-      schema: { type: string }
+      description: Selects a local organization. Current SIPER membership determines access.
+      schema: { $ref: '#/components/schemas/Id' }
     Limit:
       name: limit
       in: query
@@ -70,22 +260,118 @@ components:
     Cursor:
       name: cursor
       in: query
-      schema: { type: string }
+      description: Last ID returned on the preceding page
+      schema: { $ref: '#/components/schemas/Id' }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      required: false
-      schema: { type: string, maxLength: 128 }
+      required: true
+      description: Unique per membership and resource collection. Repeat with the same normalized payload to recover the original ID.
+      schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
   responses:
+    BadRequest:
+      description: Invalid JSON, header, parameter or field
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Unauthorized:
-      description: Authentication required
+      description: Missing or invalid bearer access token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Authenticated principal lacks the required scope
+      description: Application grant, approved client, active membership, permission or establishment access missing
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: No visible record with this ID
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Duplicate record or idempotency key reused with different data
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidReference:
+      description: Unknown or out-of-organization reference
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Identity verification or database unavailable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
   schemas:
-    HealthResponse:
+    Id: { type: string, format: uuid }
+    OptionalId: { type: [string, 'null'], format: uuid }
+    Name: { type: string, minLength: 1, maxLength: 120 }
+    Error:
       type: object
-      required: [service, status, version]
+      required: [error, correlationId]
       properties:
-        service: { type: string }
-        status: { type: string, enum: [ok] }
-        version: { type: string }
+        error: { type: string }
+        correlationId: { $ref: '#/components/schemas/Id' }
+    Created:
+      type: object
+      required: [id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+    NamedRecord:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+    CatalogPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              name: { $ref: '#/components/schemas/Name' }
+    EmployeeInput:
+      type: object
+      additionalProperties: false
+      required: [employeeNumber, firstName, lastName, establishmentId]
+      properties:
+        employeeNumber: { type: string, minLength: 1, maxLength: 64 }
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        establishmentId: { $ref: '#/components/schemas/Id' }
+        departmentId: { $ref: '#/components/schemas/Id' }
+        positionId: { $ref: '#/components/schemas/Id' }
+    Employee:
+      type: object
+      additionalProperties: false
+      required: [id, employeeNumber, firstName, lastName, status, establishmentId, departmentId, positionId]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        status: { type: string, enum: [ACTIVE, INACTIVE, SUSPENDED] }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        departmentId: { $ref: '#/components/schemas/OptionalId' }
+        positionId: { $ref: '#/components/schemas/OptionalId' }
+    EmployeePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Employee' }

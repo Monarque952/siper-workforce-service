@@ -2,44 +2,58 @@
 
 ## Design goal
 
-SIPER is autonomous but must not duplicate Monarque Auth's global identity and credential system when integrated. Authentication is implemented through an adapter boundary; business modules consume a normalized principal.
+SIPER must not duplicate Monarque Auth's global identity, credential or session system. Authentication adapters produce a small normalized principal. SIPER resolves that principal against its own memberships and applies HR permissions locally.
+
+The Monarque Auth contract described here is the SIPER-first design baseline. SIPER integration and real-user use remain gated on Monarque Auth's qualification; local and CI work must use synthetic identities and data.
 
 ## Normalized principal
 
-Every authenticated request is reduced to:
+The token establishes identity and the broad SIPER application grant. It does not carry an employee record, organization membership, establishment membership or HR role. After token validation, SIPER uses:
 
-- `subject`: stable identity from the issuer;
-- `issuer`: token issuer;
-- `organizationId`: organization scope;
-- `establishmentIds`: permitted establishment scope;
-- `scopes`: permitted capabilities;
-- `roles`: optional role claims;
-- `correlationId` and `causationId`.
+- `issuer` and `subject` (`iss` + `sub`) as the external identity key;
+- `audience` to ensure the access token is intended for the SIPER API;
+- `scopes` and token kind to distinguish a human application grant from a service client;
+- request correlation metadata for tracing and audit.
 
-The application must authorize the normalized principal for every resource. A valid token alone is not permission to read all HR data.
+SIPER then resolves active organizations, establishments, memberships and permissions from SIPER-owned records. A request may select an organization, such as through `X-Tenant-Id`, but that value is only a selector: SIPER must verify the caller's current membership and establishment scope before every operation. Missing membership or permission is denied. A valid token alone never authorizes access to HR data.
 
-## Recommended scopes
+## Monarque Auth token contract
 
-- `hr:employees:read`
-- `hr:employees:write`
-- `hr:contracts:read`
-- `hr:attendance:read`
-- `hr:attendance:write`
-- `hr:leave:read`
-- `hr:leave:write`
-- `hr:dependents:read`
-- `hr:dependents:write`
+For human access, SIPER accepts only an OAuth/OIDC **access token** issued by the configured Monarque Auth issuer, for the `siper-api` audience, with the `siper:access` scope. Human interactive clients use Authorization Code + PKCE S256. ID tokens must not be accepted as API credentials.
+
+For backend-to-backend access, SIPER accepts a short-lived client-credentials access token for the `siper-api` audience and `siper:service` scope. A service token is not a human identity and grants no global HR access by itself; SIPER applies a local service policy and organization scope to each requested operation.
+
+The resource server validates issuer, signature, audience, expiry, not-before, token type and permitted algorithm. It fails closed if verification material is unavailable and no trusted cached key can verify the token. It never logs raw tokens.
+
+Monarque Auth owns global accounts, credentials, factors, sessions, OAuth/OIDC clients and global suspension. SIPER owns organizations, establishments, memberships, employee records and all HR-specific roles and permissions. SIPER does not receive or store global passwords, refresh tokens or Auth administrative secrets.
+
+## Identity links and employee records
+
+An external identity is keyed by the exact `(issuer, subject)` pair. Email, username, phone number and employee number are not identity keys and must not auto-link an Auth account to an employee. Revoking or suspending an identity must not delete the employee record.
+
+A SIPER operator or service principal may need access without being an employee. The persistence model must therefore represent identity, organization membership and optional employee association as separate concepts; `ExternalIdentity.employeeId` cannot be the only representation of a SIPER principal. Employee association requires an explicit, authorized SIPER workflow.
+
+## Current verifier profile
+
+Configure `SIPER_ISSUER` and `SIPER_JWKS_URL` as trusted HTTPS URLs. Configure disjoint comma-separated client IDs in `SIPER_HUMAN_CLIENTS` and `SIPER_SERVICE_CLIENTS`. An empty client list disables the corresponding flow. Without any verifier configuration the public routes remain available and bearer requests to HR routes fail closed.
+
+The initial profile expects RS256, the payload claim `typ=Bearer`, a string `scope`, an approved `azp`, a non-empty `sub`, exact issuer, the SIPER audience, `exp` and `iat`. The verifier checks `nbf` when present and caps token age at five minutes. It rejects mixed human and service grants. These parameters still need confirmation against the qualified issuer. Local access changes apply on the next request. Global revocation can take until token expiry. There is no online session check in this release.
+
+Register an active ExternalIdentity with the exact issuer, subject and kind. Grant an active Membership in an active Organization with explicit permission strings and either specific EstablishmentGrant rows or allEstablishments. The default membership is inactive with no access. The demo creates these records in memory. Persistent onboarding, invitations and role administration are pending.
+
+## Recommended HR permissions
+
+- `hr:organization:read` / `hr:organization:write`
+- `hr:employees:read` / `hr:employees:write`
+- `hr:contracts:read` / `hr:contracts:write`
+- `hr:attendance:read` / `hr:attendance:write`
+- `hr:leave:read` / `hr:leave:write`
+- `hr:dependents:read` / `hr:dependents:write`
 - `hr:reports:read`
 - `hr:admin`
 
-Sensitive dependent and contract data must never be returned by a broad employee-list endpoint.
-
-## Monarque Auth mode
-
-In Monarque Auth mode, SIPER validates OIDC/OAuth tokens or receives a short-lived service assertion from an approved backend adapter. SIPER does not receive or store global passwords, refresh tokens or administrative secrets.
-
-Monarque Auth remains responsible for global identity, credentials, factors and sessions. SIPER owns HR-specific organizations, memberships, roles and permissions for its own domain in the first integration.
+These are SIPER-owned permissions, not assumptions about claims emitted by Monarque Auth. Sensitive dependent and contract fields must be selected and authorized explicitly; broad employee-list responses must not include them.
 
 ## Standalone mode
 
-In standalone mode, SIPER may use a configured OIDC/JWT provider or a local identity adapter. This adapter must produce the same normalized principal used by integrated mode.
+Standalone mode may use a configured OIDC provider or local identity adapter, but the adapter must produce the same normalized principal and pass through the same SIPER membership and authorization checks. It must not create a second authorization path that bypasses local organization scope.

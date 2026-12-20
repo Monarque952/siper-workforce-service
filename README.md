@@ -6,6 +6,8 @@ The service is designed to be integrated into larger products through an API. It
 
 ## Scope
 
+The current development build provides a directory with employee creation, listing and lookup, plus creation and listing of establishments, departments and positions. The full roadmap includes the following modules.
+
 - employee records;
 - departments and positions;
 - employment contracts;
@@ -33,7 +35,7 @@ Payroll, production operations, inventory, equipment management and biometric in
 
 SIPER is autonomous and does not depend on a particular client application or frontend framework. It integrates through HTTPS, JSON and versioned REST endpoints. Its compatibility contract with Monarque Auth is documented in [docs/CONNECT-COMPATIBILITY.md](docs/CONNECT-COMPATIBILITY.md).
 
-- [API plan](docs/API.md)
+- [API and local walkthrough](docs/API.md)
 - [OpenAPI contract](openapi/openapi.yaml)
 - [Authentication boundary](docs/AUTHENTICATION.md)
 - [Scalability and evolution plan](docs/SCALABILITY.md)
@@ -41,14 +43,31 @@ SIPER is autonomous and does not depend on a particular client application or fr
 
 Monarque Auth provides the global identity boundary while SIPER remains the owner of HR data and HR permissions. No direct database sharing or mobile administrative credential is required.
 
-## Local development
+## Local demo
+
+Use Node.js 24. This command starts an isolated, in-memory PGlite database and a loopback API with synthetic accounts. The signing key and database expire with the process. The demo ignores `DATABASE_URL`.
 
 ```bash
-npm install
+npm ci
+npm run db:generate
+npm run dev:demo
+```
+
+Open [the API index](http://127.0.0.1:3100/api/v1) and follow the [PowerShell walkthrough](docs/API.md). The session file contains short-lived demo credentials. Keep it local.
+
+## Persistent development database
+
+Copy `.env.example` to `.env` for a fresh local database. Run these commands after dependency installation and client generation.
+
+```bash
+docker compose up -d postgres
+npm run db:deploy
 npm run dev
 ```
 
-The health endpoint is available at `GET /health`.
+The default address is `http://127.0.0.1:3000`. Only `GET /health` and `GET /api/v1` are public. The persistent server requires an explicitly configured verifier and provisioned SIPER memberships for business requests. See [authorization](docs/AUTHENTICATION.md). Use synthetic data until integration is qualified.
+
+`npm run lint` checks TypeScript for the server and demo. `npm run build` compiles the server into `dist/`. Run `npm run db:generate` after schema changes with the API stopped to release the Prisma engine on Windows. Migrations run separately from server startup.
 
 ## License
 

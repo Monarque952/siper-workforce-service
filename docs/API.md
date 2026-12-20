@@ -1,16 +1,52 @@
-# API plan
+# SIPER Workforce API v1
 
-The first implementation exposes a health check and a versioned API index. Business endpoints will be implemented incrementally.
+The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints. The public process heartbeat is `GET /health`. The public resource index is `GET /api/v1`.
 
-## Planned resources
+## Business operations
 
-| Resource | Responsibility |
-|---|---|
-| `/api/v1/employees` | Employee records and status |
-| `/api/v1/departments` | Organizational units |
-| `/api/v1/positions` | Job positions |
-| `/api/v1/contracts` | Employment contracts |
-| `/api/v1/attendance` | Attendance and absences |
-| `/api/v1/leave-requests` | Leave requests and decisions |
-| `/api/v1/dependents` | Declared dependents |
-| `/api/v1/reports` | Administrative summaries |
+Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.
+
+| Path under /api/v1 | GET | POST |
+|---|---|---|
+| /establishments | Allowed establishments | Create an establishment |
+| /departments | Organization departments | Create a department |
+| /positions | Organization positions | Create a position |
+| /employees | Visible employees, optionally filtered by establishmentId | Create an active directory record |
+| /employees/{id} | Visible directory record | — |
+
+- Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
+- Employee operations require `hr:employees:read` or `hr:employees:write` respectively. New employees require an establishment within the caller's scope. Department and position are optional and must belong to the same organization. Only members with organization-wide access can see unassigned records.
+- Directory results contain ID, employee number, first and last names, employment status and assignment IDs. Membership links, contacts, birth dates, contracts and dependents are excluded.
+- List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
+- POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
+- Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.
+
+## Synthetic walkthrough in PowerShell
+
+Start `npm run dev:demo` and open another terminal in the repository. The following commands read the most recent local session, create a synthetic employee and fetch the resulting record.
+
+```powershell
+$sessionFile = Get-ChildItem .siper-demo/session-*.json |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$demo = Get-Content -Raw -LiteralPath $sessionFile.FullName | ConvertFrom-Json
+$headers = @{
+  Authorization = "Bearer $($demo.operator)"
+  "X-Tenant-Id" = $demo.organizationId
+  "Idempotency-Key" = [guid]::NewGuid().ToString()
+}
+$body = @{
+  employeeNumber = "DEMO-003"
+  firstName = "Demo"
+  lastName = "Exemple"
+  establishmentId = $demo.south
+  departmentId = $demo.departmentId
+  positionId = $demo.positionId
+} | ConvertTo-Json
+$url = "$($demo.url)/api/v1/employees"
+$created = Invoke-RestMethod -Method Post -Uri $url -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Uri "$url/$($created.id)" -Headers $headers
+```
+
+The `operator` has read and write access across both sites. The `reader` and `service` profiles have read access only to Nord. All three lack membership in the second organization. Use the profile tokens from the session file as needed. Tokens expire after five minutes and the file refreshes every four minutes. Reload the file and headers when a token expires. The session is valid only for the current demo process.
+
+The in-memory demo uses a single database connection. Persistent PostgreSQL concurrency, live Monarque Auth integration, account provisioning and business workflows for contracts, attendance, leave, dependents and reports remain separate delivery steps.

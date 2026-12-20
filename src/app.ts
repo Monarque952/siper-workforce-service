@@ -1,0 +1,90 @@
+import { randomUUID } from "node:crypto";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import Fastify, { type FastifyRequest } from "fastify";
+import { ZodError } from "zod";
+import type { Authenticate } from "./auth.js";
+import { ApiError } from "./errors.js";
+import {
+  authorize, catalog, createCatalogEntry, createEmployee, employee, employeePage,
+  employees, id, idempotencyKey, namedRecord, newEmployee, page, type Access
+} from "./workforce.js";
+
+export function buildApp(db: PrismaClient, authenticate: Authenticate) {
+  const app = Fastify({
+    logger: true, logController: new Fastify.LogController({ disableRequestLogging: true }),
+    bodyLimit: 32 * 1024,
+    requestIdHeader: false, genReqId: () => randomUUID()
+  });
+  app.addHook("onRequest", async (request, reply) => {
+    reply.header("X-Correlation-Id", request.id).header("Cache-Control", "no-store");
+  });
+  app.addHook("onResponse", async (request, reply) => {
+    request.log.info({ route: request.routeOptions.url, method: request.method, status: reply.statusCode });
+  });
+  app.addHook("onClose", async () => db.$disconnect());
+  app.setErrorHandler((error, request, reply) => {
+    const failure = publicError(error);
+    if (failure.status === 401) reply.header("WWW-Authenticate", "Bearer");
+    if (failure.status >= 500) request.log.error({ code: failure.code });
+    return reply.code(failure.status).send({ error: failure.code, correlationId: request.id });
+  });
+  app.setNotFoundHandler(() => { throw new ApiError(404, "not_found"); });
+
+  const catalogs = ["establishments", "departments", "positions"] as const;
+  app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
+  app.get("/api/v1", async () => ({
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees"]
+  }));
+
+  async function scoped<T>(request: FastifyRequest, permission: string,
+    run: (tx: Prisma.TransactionClient, access: Access) => Promise<T>) {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    return db.$transaction(async tx => {
+      const access = await authorize(tx, principal, organizationId, permission);
+      return run(tx, access);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  }
+
+  for (const kind of catalogs) {
+    app.get("/api/v1/" + kind, request =>
+      scoped(request, "hr:organization:read", (tx, access) =>
+        catalog(tx, access, kind, page.parse(request.query))));
+    app.post("/api/v1/" + kind, async (request, reply) => {
+      const created = await scoped(request, "hr:organization:write", (tx, access) =>
+        createCatalogEntry(tx, access, kind, idempotencyKey.parse(request.headers["idempotency-key"]),
+          namedRecord.parse(request.body)));
+      return reply.code(201).send(created);
+    });
+  }
+
+  app.get("/api/v1/employees", request => scoped(request, "hr:employees:read",
+    (tx, access) => employees(tx, access, employeePage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
+    scoped(request, "hr:employees:read", (tx, access) => employee(tx, access, id.parse(request.params.id))));
+  app.post("/api/v1/employees", async (request, reply) => {
+    const created = await scoped(request, "hr:employees:write", (tx, access) =>
+      createEmployee(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        newEmployee.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/employees/" + created.id).send(created);
+  });
+  return app;
+}
+
+function publicError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  if (error instanceof ZodError) return new ApiError(400, "invalid_request");
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") return new ApiError(409, "duplicate");
+    if (error.code === "P2003") return new ApiError(422, "invalid_reference");
+    if (["P1001", "P1002", "P1017", "P2024", "P2028"].includes(error.code)) {
+      return new ApiError(503, "database_unavailable");
+    }
+  }
+  if (error instanceof Prisma.PrismaClientInitializationError) return new ApiError(503, "database_unavailable");
+  if (error && typeof error === "object" && "statusCode" in error
+      && typeof error.statusCode === "number" && [400, 413, 415].includes(error.statusCode)) {
+    return new ApiError(error.statusCode, "invalid_request");
+  }
+  return new ApiError(500, "internal_error");
+}
