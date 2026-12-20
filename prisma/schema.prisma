@@ -49,6 +49,7 @@ model Organization {
   expenseItems ExpenseItem[]
   workforcePlans WorkforcePlan[]
   workforceOpenings WorkforceOpening[]
+  successionPlans SuccessionPlan[]
 }
 
 model Establishment {
@@ -220,6 +221,17 @@ enum WorkforceOpeningStatus {
   OPEN
   FILLED
   CANCELLED
+}
+
+enum SuccessionReadiness {
+  READY
+  DEVELOPING
+  AT_RISK
+}
+
+enum SuccessionPlanStatus {
+  ACTIVE
+  ARCHIVED
 }
 
 model HolidayCalendar {
@@ -590,6 +602,27 @@ model WorkforceOpening {
   @@index([organizationId, planId, status, targetDate, id])
 }
 
+model SuccessionPlan {
+  id                  String              @id @default(uuid())
+  organizationId      String
+  roleTitle           String
+  incumbentEmployeeId String
+  successorEmployeeId String?
+  readiness           SuccessionReadiness @default(DEVELOPING)
+  targetDate          DateTime?           @db.Date
+  notes               String?
+  status              SuccessionPlanStatus @default(ACTIVE)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  organization        Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  incumbent           Employee            @relation("SuccessionIncumbent", fields: [organizationId, incumbentEmployeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  successor           Employee?           @relation("SuccessionSuccessor", fields: [organizationId, successorEmployeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, incumbentEmployeeId, status, id])
+  @@index([organizationId, readiness, targetDate])
+}
+
 model ExternalIdentity {
   id          String        @id @default(uuid())
   issuer      String
@@ -947,6 +980,8 @@ model Employee {
   trainingEnrollments TrainingEnrollment[]
   trainingCertifications TrainingCertification[]
   expenseReports ExpenseReport[]
+  successionIncumbents SuccessionPlan[] @relation("SuccessionIncumbent")
+  successionSuccessors SuccessionPlan[] @relation("SuccessionSuccessor")
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
