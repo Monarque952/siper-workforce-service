@@ -281,6 +281,88 @@ paths:
         '422': { $ref: '#/components/responses/InvalidReference' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/contracts:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listContracts
+      summary: List visible employment contracts
+      description: Requires hr:contracts:read. Results are filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
+      responses:
+        '200':
+          description: Contract page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContractPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createContract
+      summary: Create an employment contract
+      description: Requires hr:contracts:write and access to the employee's establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContractInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      operationId: updateContract
+      summary: Update a contract status or end date
+      description: Requires hr:contracts:write and access to the employee's establishment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContractPatch' }
+      responses:
+        '200':
+          description: Updated contract
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/memberships/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -491,6 +573,43 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Membership' }
+    ContractInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, type, startDate]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [PERMANENT, FIXED_TERM, INTERNSHIP, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+    ContractPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        endDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
+    Contract:
+      type: object
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, type, startDate, endDate, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        type: { type: string, enum: [PERMANENT, FIXED_TERM, INTERNSHIP, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
+    ContractPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Contract' }
     Employee:
       type: object
       additionalProperties: false

@@ -150,6 +150,8 @@ model Contract {
   endDate        DateTime?      @db.Date
   status         ContractStatus @default(ACTIVE)
   organizationId String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
   employee       Employee       @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, employeeId])

@@ -65,9 +65,32 @@ try {
   const reader = headers(demo.reader, demo.organizationId);
   const visible = await fetch(`${demo.url}/api/v1/employees`, { headers: reader });
   assert.equal(visible.status, 200);
-  const visibleBody = await visible.json() as { items: Array<{ establishmentId: string }> };
+  const visibleBody = await visible.json() as { items: Array<{ id: string; establishmentId: string }> };
   assert.equal(visibleBody.items.length, 1);
   assert.equal(visibleBody.items[0]?.establishmentId, demo.north);
+
+  const contractPayload = { employeeId: visibleBody.items[0]!.id, type: "PERMANENT", startDate: "2026-01-01" };
+  const contractKey = `contract-${startedAt}`;
+  const contractHeaders = headers(demo.operator, demo.organizationId, contractKey);
+  const contractCreated = await fetch(`${demo.url}/api/v1/contracts`, {
+    method: "POST", headers: { ...contractHeaders, "Content-Type": "application/json" }, body: JSON.stringify(contractPayload)
+  });
+  assert.equal(contractCreated.status, 201);
+  const contract = await contractCreated.json() as { id: string };
+  const contractReplay = await fetch(`${demo.url}/api/v1/contracts`, {
+    method: "POST", headers: { ...contractHeaders, "Content-Type": "application/json" }, body: JSON.stringify(contractPayload)
+  });
+  assert.equal(contractReplay.status, 201);
+  assert.deepEqual(await contractReplay.json(), contract);
+  const contractList = await fetch(`${demo.url}/api/v1/contracts?employeeId=${contractPayload.employeeId}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(contractList.status, 200);
+  const contractItems = await contractList.json() as { items: Array<{ id: string; status: string; startDate: string }> };
+  assert.equal(contractItems.items.find(item => item.id === contract.id)?.startDate, "2026-01-01");
+  const contractUpdated = await fetch(`${demo.url}/api/v1/contracts/${contract.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "TERMINATED", endDate: "2026-06-30" })
+  });
+  assert.equal(contractUpdated.status, 200);
+  assert.equal((await contractUpdated.json() as { status: string }).status, "TERMINATED");
 
   const deniedWrite = await fetch(`${demo.url}/api/v1/employees`, {
     method: "POST", headers: { ...reader, "Content-Type": "application/json", "Idempotency-Key": "reader-create" },

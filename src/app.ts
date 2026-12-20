@@ -5,9 +5,10 @@ import { ZodError } from "zod";
 import type { Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import {
-  authorize, catalog, createCatalogEntry, createEmployee, createMembership, employee, employeePage,
-  employees, id, idempotencyKey, membershipInput, membershipPatch, memberships, namedRecord,
-  newEmployee, page, type Access, updateMembership
+  authorize, catalog, contracts, createCatalogEntry, createContract, createEmployee, createMembership,
+  employee, employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
+  membershipInput, membershipPatch, memberships, namedRecord, newEmployee, page, type Access, updateContract,
+  updateMembership
 } from "./workforce.js";
 
 export function buildApp(db: PrismaClient, authenticate: Authenticate) {
@@ -34,7 +35,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships"]
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -80,6 +81,17 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
     scoped(request, "hr:admin", (tx, access) =>
       updateMembership(tx, access, id.parse(request.params.id), membershipPatch.parse(request.body))));
+  app.get("/api/v1/contracts", request => scoped(request, "hr:contracts:read",
+    (tx, access) => contracts(tx, access, contractPage.parse(request.query))));
+  app.post("/api/v1/contracts", async (request, reply) => {
+    const created = await scoped(request, "hr:contracts:write", (tx, access) =>
+      createContract(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        contractInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/contracts/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
+    scoped(request, "hr:contracts:write", (tx, access) =>
+      updateContract(tx, access, id.parse(request.params.id), contractPatch.parse(request.body))));
   return app;
 }
 

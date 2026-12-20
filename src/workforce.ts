@@ -48,6 +48,23 @@ export const membershipPatch = z.object({
     context.addIssue({ code: "custom", path: ["establishmentIds"], message: "Cannot combine allEstablishments with establishmentIds" });
   }
 });
+const contractType = z.enum(["PERMANENT", "FIXED_TERM", "INTERNSHIP", "OTHER"]);
+const contractStatus = z.enum(["ACTIVE", "EXPIRED", "TERMINATED"]);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}, "Invalid calendar date");
+export const contractInput = z.object({
+  employeeId: id, type: contractType, startDate: day, endDate: day.optional()
+}).strict().superRefine((value, context) => {
+  if (value.endDate && value.endDate < value.startDate) {
+    context.addIssue({ code: "custom", path: ["endDate"], message: "End date must be on or after start date" });
+  }
+});
+export const contractPatch = z.object({
+  endDate: day.nullable().optional(), status: contractStatus.optional()
+}).strict();
+export const contractPage = page.extend({ employeeId: id.optional(), status: contractStatus.optional() });
 
 export async function authorize(db: Db, principal: Principal, organizationId: string, permission: string) {
   const membership = await db.membership.findFirst({
@@ -261,4 +278,59 @@ export async function updateMembership(db: Db, access: Access, membershipId: str
     where: { organizationId_id: { organizationId: access.organizationId, id: membershipId } }, select: membershipSelect
   });
   return membershipResult(row);
+}
+
+const contractSelect = {
+  id: true, employeeId: true, type: true, startDate: true, endDate: true, status: true,
+  employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
+} as const;
+
+function contractResult(row: { id: string; employeeId: string; type: string; startDate: Date; endDate: Date | null; status: string; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+  return {
+    id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
+    firstName: row.employee.firstName, lastName: row.employee.lastName, establishmentId: row.employee.establishmentId,
+    type: row.type, startDate: row.startDate.toISOString().slice(0, 10),
+    endDate: row.endDate?.toISOString().slice(0, 10) ?? null, status: row.status
+  };
+}
+
+function employeeScope(access: Access) {
+  return { organizationId: access.organizationId, establishmentId: scopedEstablishments(access) };
+}
+
+export async function contracts(db: Db, access: Access, query: z.infer<typeof contractPage>) {
+  const { where, ...options } = paging(query);
+  const rows = await db.contract.findMany({
+    ...options, select: contractSelect,
+    where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId,
+      status: query.status, employee: employeeScope(access) }
+  });
+  return result(rows.map(contractResult), query.limit);
+}
+
+export function createContract(db: Db, access: Access, key: string, input: z.infer<typeof contractInput>) {
+  return createOnce(db, access, "contracts", key, input, async resourceId => {
+    const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
+    if (!target) throw new ApiError(422, "invalid_reference");
+    await db.contract.create({
+      data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
+        type: input.type, startDate: new Date(`${input.startDate}T00:00:00.000Z`),
+        endDate: input.endDate ? new Date(`${input.endDate}T00:00:00.000Z`) : undefined }, select: { id: true }
+    });
+  });
+}
+
+export async function updateContract(db: Db, access: Access, contractId: string,
+  input: z.infer<typeof contractPatch>) {
+  const current = await db.contract.findFirst({ where: { id: contractId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { startDate: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (input.endDate && input.endDate < current.startDate.toISOString().slice(0, 10)) {
+    throw new ApiError(400, "invalid_request");
+  }
+  const row = await db.contract.update({
+    where: { id: contractId },
+    data: { status: input.status, endDate: input.endDate === undefined ? undefined : input.endDate ? new Date(`${input.endDate}T00:00:00.000Z`) : null },
+    select: contractSelect
+  });
+  return contractResult(row);
 }

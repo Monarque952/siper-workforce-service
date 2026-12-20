@@ -45,8 +45,8 @@ async function seed() {
     } });
     const membership = await db.membership.create({ data: {
       organizationId, active: true, allEstablishments: admin, identityId: identity.id,
-      permissions: ["hr:employees:read", "hr:organization:read",
-        ...(admin ? ["hr:employees:write", "hr:organization:write", "hr:admin"] : [])]
+      permissions: ["hr:employees:read", "hr:organization:read", "hr:contracts:read",
+        ...(admin ? ["hr:employees:write", "hr:organization:write", "hr:contracts:write", "hr:admin"] : [])]
     } });
     if (!admin) {
       await db.establishmentGrant.create({ data: {
