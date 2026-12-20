@@ -1,0 +1,41 @@
+name: SIPER Release Artifact
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package validated API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npm run db:generate
+      - name: Build
+        run: npm run build
+      - name: Package application
+        shell: bash
+        run: |
+          mkdir -p artifact
+          cp -R dist prisma package.json package-lock.json README.md docs/API.md openapi artifact/
+          tar -czf siper-workforce-service-${GITHUB_REF_NAME}.tar.gz -C artifact .
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: siper-workforce-service-${{ github.ref_name }}
+          path: siper-workforce-service-${{ github.ref_name }}.tar.gz
+          if-no-files-found: error

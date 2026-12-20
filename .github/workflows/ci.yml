@@ -1,0 +1,41 @@
+name: SIPER CI
+
+on:
+  push:
+    branches: [main, "monarque/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: siper-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate API and persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npm run db:generate
+      - name: Check TypeScript
+        run: npm run lint
+      - name: Build API
+        run: npm run build
+      - name: Run synthetic authorization smoke checks
+        run: npm run ci:smoke
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --omit=peer --omit=optional --audit-level=high
