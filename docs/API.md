@@ -39,6 +39,10 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /onboarding/tasks/{id} | One onboarding task | — | Update task or state | Cancel |
 | /documents | Scoped employee document metadata | Register metadata for an externally stored file | — |
 | /documents/{id} | One sensitive document metadata record | — | Update review state or metadata | Logical delete |
+| /offboarding/cases | Offboarding case page | Create an offboarding case | — |
+| /offboarding/cases/{id} | One offboarding case | — | Update lifecycle state | Cancel |
+| /offboarding/cases/{id}/tasks | Tasks for one case | Create a task | — |
+| /offboarding/tasks/{id} | One offboarding task | — | Update task or state | Cancel |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -57,6 +61,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - Recruiting requires `hr:recruiting:read` or `hr:recruiting:write`. Requisitions transition from `DRAFT` to `OPEN`/`CANCELLED`, `OPEN` to `PAUSED`/`FILLED`/`CANCELLED`, and `PAUSED` to `OPEN`/`CANCELLED`. Applications transition through `APPLIED`, `SCREENING`, `INTERVIEW`, `OFFERED`, `HIRED`, `REJECTED` or `WITHDRAWN`; terminal states cannot be reopened. Candidate archival and requisition/application cancellation are lifecycle operations.
 - Onboarding requires `hr:onboarding:read` or `hr:onboarding:write`. Cases transition from `NOT_STARTED` to `IN_PROGRESS`/`CANCELLED`, from `IN_PROGRESS` to `BLOCKED`/`COMPLETED`/`CANCELLED`, and from `BLOCKED` to `IN_PROGRESS`/`CANCELLED`. A case cannot be completed while any task is not `COMPLETED` or `CANCELLED`. Tasks use the same explicit transition model and retain completion timestamps.
 - Documents require `hr:documents:read` or `hr:documents:write`. SIPER stores metadata and an opaque storage key only; binary content must be handled by the configured encrypted object-storage provider. Documents transition through `REQUESTED`, `UPLOADED`, `UNDER_REVIEW`, `ACCEPTED`, `REJECTED` and `EXPIRED`, with sensitive reads limited to the employee's establishment scope.
+- Offboarding requires `hr:offboarding:read` or `hr:offboarding:write`. Cases use the same explicit lifecycle controls as onboarding and cannot be completed while a task remains open. Completion currently closes the process record only; employee archiving and external access revocation require explicit downstream workflow integrations.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

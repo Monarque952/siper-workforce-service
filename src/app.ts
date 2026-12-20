@@ -18,6 +18,7 @@ import {
   task, tasks, updateCase, updateTask
 } from "./onboarding.js";
 import { createDocument, deleteDocument, document, documentInput, documentPage, documentPatch, documents, updateDocument } from "./documents.js";
+import { cases as offboardingCases, createCase as createOffboardingCase, createTask as createOffboardingTask, deleteCase as deleteOffboardingCase, deleteTask as deleteOffboardingTask, offboardingCase, offboardingCaseInput, offboardingCasePage, offboardingCasePatch, offboardingTaskInput, offboardingTaskPage, offboardingTaskPatch, task as offboardingTask, tasks as offboardingTasks, updateCase as updateOffboardingCase, updateTask as updateOffboardingTask } from "./offboarding.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -74,7 +75,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -261,6 +262,16 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:read", (tx, access) => document(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => updateDocument(tx, access, id.parse(request.params.id), documentPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => deleteDocument(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/offboarding/cases", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingCases(tx, access, offboardingCasePage.parse(request.query))));
+  app.post("/api/v1/offboarding/cases", async (request, reply) => { const created = await scoped(request, "hr:offboarding:write", (tx, access) => createOffboardingCase(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), offboardingCaseInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/offboarding/cases/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingCase(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => updateOffboardingCase(tx, access, id.parse(request.params.id), offboardingCasePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => deleteOffboardingCase(tx, access, id.parse(request.params.id))));
+  app.get<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id/tasks", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingTasks(tx, access, id.parse(request.params.id), offboardingTaskPage.parse(request.query))));
+  app.post<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id/tasks", async (request, reply) => { const created = await scoped(request, "hr:offboarding:write", (tx, access) => createOffboardingTask(tx, access, id.parse(request.params.id), idempotencyKey.parse(request.headers["idempotency-key"]), offboardingTaskInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/offboarding/tasks/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/offboarding/tasks/:id", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingTask(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/offboarding/tasks/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => updateOffboardingTask(tx, access, id.parse(request.params.id), offboardingTaskPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/offboarding/tasks/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => deleteOffboardingTask(tx, access, id.parse(request.params.id))));
   return app;
 }
 

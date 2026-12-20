@@ -284,6 +284,37 @@ try {
   assert.equal(documentAccepted.status, 200);
   assert.equal((await documentAccepted.json() as { status: string }).status, "ACCEPTED");
 
+  const offboardingCreated = await fetch(`${demo.url}/api/v1/offboarding/cases`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `offboarding-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, reason: "Synthetic departure", startDate: "2026-05-01", dueDate: "2026-05-15" })
+  });
+  assert.equal(offboardingCreated.status, 201);
+  const offboarding = await offboardingCreated.json() as { id: string };
+  const offboardingTaskCreated = await fetch(`${demo.url}/api/v1/offboarding/cases/${offboarding.id}/tasks`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `offboarding-task-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ title: "Revoke external access", dueDate: "2026-05-05" })
+  });
+  assert.equal(offboardingTaskCreated.status, 201);
+  const offboardingTask = await offboardingTaskCreated.json() as { id: string };
+  const blockedCompletion = await fetch(`${demo.url}/api/v1/offboarding/cases/${offboarding.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" })
+  });
+  assert.equal(blockedCompletion.status, 409);
+  const offboardingStarted = await fetch(`${demo.url}/api/v1/offboarding/cases/${offboarding.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "IN_PROGRESS" })
+  });
+  assert.equal(offboardingStarted.status, 200);
+  const offboardingTaskStarted = await fetch(`${demo.url}/api/v1/offboarding/tasks/${offboardingTask.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "IN_PROGRESS" })
+  });
+  assert.equal(offboardingTaskStarted.status, 200);
+  const offboardingTaskDone = await fetch(`${demo.url}/api/v1/offboarding/tasks/${offboardingTask.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" })
+  });
+  assert.equal(offboardingTaskDone.status, 200);
+  const offboardingCompleted = await fetch(`${demo.url}/api/v1/offboarding/cases/${offboarding.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" })
+  });
+  assert.equal(offboardingCompleted.status, 200);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);
