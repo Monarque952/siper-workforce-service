@@ -819,6 +819,7 @@ components:
     MembershipPatch:
       type: object
       additionalProperties: false
+      minProperties: 1
       properties:
         employeeId: { $ref: '#/components/schemas/OptionalId' }
         active: { type: boolean }
@@ -859,6 +860,7 @@ components:
     ContractPatch:
       type: object
       additionalProperties: false
+      minProperties: 1
       properties:
         endDate: { type: [string, 'null'], format: date }
         status: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
@@ -898,6 +900,7 @@ components:
     AttendancePatch:
       type: object
       additionalProperties: false
+      minProperties: 1
       properties:
         checkIn: { type: [string, 'null'], format: date-time }
         checkOut: { type: [string, 'null'], format: date-time }
@@ -980,6 +983,7 @@ components:
     DependentPatch:
       type: object
       additionalProperties: false
+      minProperties: 1
       properties:
         firstName: { $ref: '#/components/schemas/Name' }
         lastName: { $ref: '#/components/schemas/Name' }

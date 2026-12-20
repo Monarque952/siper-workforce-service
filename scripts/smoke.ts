@@ -114,6 +114,10 @@ try {
   });
   assert.equal(attendanceUpdated.status, 200);
   assert.equal((await attendanceUpdated.json() as { status: string }).status, "LATE");
+  const emptyAttendancePatch = await fetch(`${demo.url}/api/v1/attendance/${attendance.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({})
+  });
+  assert.equal(emptyAttendancePatch.status, 400);
 
   const leavePayload = { employeeId: visibleBody.items[0]!.id, type: "ANNUAL", startDate: "2026-03-01", endDate: "2026-03-05", reason: "Synthetic leave" };
   const leaveKey = `leave-${startedAt}`;
@@ -127,6 +131,10 @@ try {
   assert.equal(leaveList.status, 200);
   const leaveItems = await leaveList.json() as { items: Array<{ id: string; status: string; startDate: string }> };
   assert.equal(leaveItems.items.find(item => item.id === leave.id)?.startDate, "2026-03-01");
+  const overlappingLeaveList = await fetch(`${demo.url}/api/v1/leave-requests?dateFrom=2026-03-03&dateTo=2026-03-03`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(overlappingLeaveList.status, 200);
+  const overlappingLeaveItems = await overlappingLeaveList.json() as { items: Array<{ id: string }> };
+  assert.ok(overlappingLeaveItems.items.some(item => item.id === leave.id));
   const leaveApproved = await fetch(`${demo.url}/api/v1/leave-requests/${leave.id}`, {
     method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" })
   });

@@ -43,7 +43,7 @@ export const membershipPatch = z.object({
   employeeId: id.nullable().optional(), active: z.boolean().optional(),
   allEstablishments: z.boolean().optional(), establishmentIds: establishmentIds.optional(),
   permissions: z.array(permission).max(100).optional()
-}).strict().superRefine((value, context) => {
+}).strict().refine(value => Object.keys(value).length > 0, "At least one field is required").superRefine((value, context) => {
   if (value.allEstablishments === true && value.establishmentIds && value.establishmentIds.length > 0) {
     context.addIssue({ code: "custom", path: ["establishmentIds"], message: "Cannot combine allEstablishments with establishmentIds" });
   }
@@ -63,7 +63,7 @@ export const contractInput = z.object({
 });
 export const contractPatch = z.object({
   endDate: day.nullable().optional(), status: contractStatus.optional()
-}).strict();
+}).strict().refine(value => Object.keys(value).length > 0, "At least one field is required");
 export const contractPage = page.extend({ employeeId: id.optional(), status: contractStatus.optional() });
 const attendanceStatus = z.enum(["PRESENT", "ABSENT", "LATE", "EXCUSED"]);
 const timestamp = z.string().refine(value => !Number.isNaN(Date.parse(value)), "Invalid timestamp");
@@ -78,7 +78,7 @@ export const attendanceInput = z.object({
 export const attendancePatch = z.object({
   checkIn: timestamp.nullable().optional(), checkOut: timestamp.nullable().optional(),
   status: attendanceStatus.optional(), note: z.string().trim().max(500).nullable().optional()
-}).strict();
+}).strict().refine(value => Object.keys(value).length > 0, "At least one field is required");
 export const attendancePage = page.extend({
   employeeId: id.optional(), dateFrom: day.optional(), dateTo: day.optional(), status: attendanceStatus.optional()
 }).superRefine((value, context) => {
@@ -111,7 +111,7 @@ export const dependentInput = z.object({
 export const dependentPatch = z.object({
   firstName: name.optional(), lastName: name.optional(), relation: dependentRelation.optional(),
   birthDate: day.nullable().optional(), isEligible: z.boolean().optional()
-}).strict();
+}).strict().refine(value => Object.keys(value).length > 0, "At least one field is required");
 export const dependentPage = page.extend({ employeeId: id.optional() });
 
 export async function authorize(db: Db, principal: Principal, organizationId: string, permission: string) {
@@ -455,8 +455,9 @@ export async function leaveRequests(db: Db, access: Access, query: z.infer<typeo
   const rows = await db.leaveRequest.findMany({
     ...options, select: leaveSelect,
     where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, status: query.status,
-      startDate: { gte: query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined,
-        lte: query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined }, employee: employeeScope(access) }
+      startDate: { lte: query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined },
+      endDate: { gte: query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined },
+      employee: employeeScope(access) }
   });
   return result(rows.map(leaveResult), query.limit);
 }
