@@ -36,6 +36,8 @@ model Organization {
   overtimeRules   OvertimeRule[]
   teleworkPolicies TeleworkPolicy[]
   teleworkDeclarations TeleworkDeclaration[]
+  workShifts       WorkShift[]
+  shiftAssignments WorkShiftAssignment[]
 }
 
 model Establishment {
@@ -147,6 +149,12 @@ enum TeleworkStatus {
   SUBMITTED
   APPROVED
   REJECTED
+}
+
+enum ShiftAssignmentStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
 }
 
 model HolidayCalendar {
@@ -280,6 +288,42 @@ model TeleworkDeclaration {
 
   @@unique([organizationId, employeeId, workDate])
   @@index([organizationId, employeeId, workDate, status])
+}
+
+model WorkShift {
+  id             String              @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String
+  startMinute    Int
+  endMinute      Int
+  breakMinutes   Int               @default(0)
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignments    WorkShiftAssignment[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model WorkShiftAssignment {
+  id             String               @id @default(uuid())
+  organizationId String
+  employeeId     String
+  shiftId        String
+  workDate       DateTime             @db.Date
+  status         ShiftAssignmentStatus @default(PLANNED)
+  note           String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee             @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  shift          WorkShift            @relation(fields: [shiftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, workDate])
+  @@index([organizationId, workDate, status])
 }
 
 model ExternalIdentity {
@@ -632,6 +676,7 @@ model Employee {
   leaveBalances    LeaveBalance[]
   scheduleAssignments WorkScheduleAssignment[]
   teleworkDeclarations TeleworkDeclaration[]
+  shiftAssignments WorkShiftAssignment[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)

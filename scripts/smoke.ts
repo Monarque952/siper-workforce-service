@@ -521,6 +521,35 @@ try {
   const scheduleDeleted = await fetch(`${demo.url}/api/v1/work-schedules/${schedule.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
   assert.equal(scheduleDeleted.status, 200);
 
+  const shiftCreated = await fetch(`${demo.url}/api/v1/work-shifts`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `shift-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ name: `Morning ${startedAt}`, timezone: "Europe/Paris", startMinute: 540, endMinute: 1020, breakMinutes: 60 })
+  });
+  assert.equal(shiftCreated.status, 201);
+  const shift = await shiftCreated.json() as { id: string };
+  const shiftUpdated = await fetch(`${demo.url}/api/v1/work-shifts/${shift.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ breakMinutes: 30 }) });
+  assert.equal(shiftUpdated.status, 200);
+  const shiftDetail = await fetch(`${demo.url}/api/v1/work-shifts/${shift.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(shiftDetail.status, 200);
+  assert.equal((await shiftDetail.json() as { breakMinutes: number }).breakMinutes, 30);
+  const shiftAssignmentCreated = await fetch(`${demo.url}/api/v1/work-shift-assignments`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `shift-assignment-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, shiftId: shift.id, workDate: "2026-06-10", note: "Synthetic shift" }) });
+  assert.equal(shiftAssignmentCreated.status, 201);
+  const shiftAssignment = await shiftAssignmentCreated.json() as { id: string };
+  const duplicateShiftAssignment = await fetch(`${demo.url}/api/v1/work-shift-assignments`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `shift-assignment-duplicate-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, shiftId: shift.id, workDate: "2026-06-10" }) });
+  assert.equal(duplicateShiftAssignment.status, 409);
+  const shiftAssignmentDetail = await fetch(`${demo.url}/api/v1/work-shift-assignments/${shiftAssignment.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(shiftAssignmentDetail.status, 200);
+  const shiftAssignmentList = await fetch(`${demo.url}/api/v1/work-shift-assignments?employeeId=${visibleBody.items[0]!.id}&dateFrom=2026-06-10&dateTo=2026-06-10`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(shiftAssignmentList.status, 200);
+  assert.equal((await shiftAssignmentList.json() as { items: Array<{ id: string }> }).items.some(item => item.id === shiftAssignment.id), true);
+  const shiftAssignmentCompleted = await fetch(`${demo.url}/api/v1/work-shift-assignments/${shiftAssignment.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" }) });
+  assert.equal(shiftAssignmentCompleted.status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/work-shift-assignments/${shiftAssignment.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
+  const cancellableShiftAssignment = await fetch(`${demo.url}/api/v1/work-shift-assignments`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `shift-assignment-cancel-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, shiftId: shift.id, workDate: "2026-06-11" }) });
+  assert.equal(cancellableShiftAssignment.status, 201);
+  const cancellableShift = await cancellableShiftAssignment.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/work-shift-assignments/${cancellableShift.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/work-shifts/${shift.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);

@@ -61,6 +61,10 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /work-schedule-days/{id} | One schedule day | — | Correct interval | Delete |
 | /work-schedule-assignments | Employee schedule assignments | Assign a schedule for a date range | — | Delete |
 | /work-schedule-assignments/{id} | One schedule assignment | — | Correct schedule or date range | Delete |
+| /work-shifts | Reusable shift templates | Create a shift | — | Deactivate |
+| /work-shifts/{id} | One shift template | — | Correct interval or state | Deactivate |
+| /work-shift-assignments | Dated employee shifts | Assign a shift to a date | — | Cancel |
+| /work-shift-assignments/{id} | One dated shift | — | Complete or cancel | Cancel |
 | /overtime-rules | Overtime policies | Create a threshold/multiplier rule | — | Deactivate |
 | /overtime-rules/{id} | One overtime policy | — | Correct thresholds or state | Deactivate |
 | /time-summaries | Approved time calculation | — | — | — |
@@ -95,6 +99,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - Work schedules use `hr:time:read/write`. A schedule defines one interval per weekday in local minutes and employee assignments use non-overlapping effective date ranges. Schedule assignments are scoped to the caller's establishment grants.
 - Overtime rules use `hr:time:read/write`. A rule defines weekly and optional daily minute thresholds plus a multiplier percentage. `GET /time-summaries` calculates approved, regular and overtime minutes for an employee/date range; explicitly marked `OVERTIME` entries and threshold excess are separated, without modifying source entries.
 - Telework uses `hr:time:read/write`. Policies define allowed locations, approval requirement and a weekly day limit. Declarations follow `DRAFT → SUBMITTED → APPROVED/REJECTED`; approving beyond the weekly limit returns `409 telework_weekly_limit`. When approval is required, a `TELEWORK` time entry needs an approved declaration for the same employee and date.
+- Shifts use `hr:time:read/write`. Templates define timezone and local start/end/break minutes. An employee can have at most one assignment per date; assignments transition `PLANNED → COMPLETED/CANCELLED`, and completed assignments are immutable.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.
