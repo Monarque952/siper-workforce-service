@@ -18,6 +18,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Offboarding | Employee exit cases and tasks; reasons, due dates, explicit transitions and completion blocking while tasks remain open | Complete for process core v1; access revocation automation pending |
 | Time entries | Regular, overtime and telework entries; overlap prevention; draft/submitted/approved/rejected workflow; scoped corrections and logical deletion | Complete for time-entry core v1 |
 | Leave administration | Leave policies and annual employee balances; allocated/carried/used counters; scoped CRUD and idempotent creation | Complete for balance core v1; accrual and holiday automation pending |
+| Holiday calendars | Organization calendars with timezone, active state and dated/recurring holidays | Complete for calendar core v1; workday calculation integration pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
 

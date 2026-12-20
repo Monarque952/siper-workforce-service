@@ -29,6 +29,7 @@ model Organization {
   timeEntries     TimeEntry[]
   leavePolicies   LeavePolicy[]
   leaveBalances   LeaveBalance[]
+  holidayCalendars HolidayCalendar[]
 }
 
 model Establishment {
@@ -127,6 +128,35 @@ enum TimeEntryStatus {
   SUBMITTED
   APPROVED
   REJECTED
+}
+
+model HolidayCalendar {
+  id             String    @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  holidays       Holiday[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model Holiday {
+  id          String          @id @default(uuid())
+  calendarId  String
+  date        DateTime        @db.Date
+  name        String
+  recurring   Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  calendar    HolidayCalendar @relation(fields: [calendarId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([calendarId, date])
+  @@index([calendarId, date])
 }
 
 model ExternalIdentity {

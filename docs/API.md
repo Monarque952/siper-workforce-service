@@ -49,6 +49,10 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /leave-policies/{id} | One leave policy | — | Update or deactivate | Deactivate |
 | /leave-balances | Employee leave balances | Create a balance | — |
 | /leave-balances/{id} | One leave balance | — | Adjust counters | — |
+| /holiday-calendars | Organization holiday calendars | Create a calendar | — |
+| /holiday-calendars/{id} | One holiday calendar | — | Rename, timezone or state | Deactivate |
+| /holiday-calendars/{id}/holidays | Holidays in one calendar | Create a holiday | — |
+| /holidays/{id} | One holiday | — | Correct holiday | Delete |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
