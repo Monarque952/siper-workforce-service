@@ -1,12 +1,14 @@
 # SIPER progress
 
-The percentages below use a fixed product weighting. They describe implementation progress, not production readiness. Real Monarque Auth use, real HR data and production deployment remain separate gates.
+The percentages below use a fixed product weighting. They describe implementation progress, not production readiness. Real Monarque Auth use, real HR data and production deployment remain separate gates. The original workforce baseline remains separate from the expanded SIRH roadmap in [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
 
 ## Current state
 
 **Overall product progress: 100%**
 
 **First API delivery: 100%**
+
+**Expanded SIRH roadmap: Phase 0 in progress**
 
 | Area | Weight | Completion | Contribution | Evidence |
 |---|---:|---:|---:|---|
@@ -44,7 +46,10 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 ## Next increments
 
-1. Qualify the live Monarque Auth contract and operational readiness.
-2. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
+1. Begin Phase 0 platform foundations from [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
+2. Qualify the live Monarque Auth contract and operational readiness in parallel.
+3. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
 
 The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.
+
+The first Phase 0 increment is now delivered locally: successful business mutations write an append-only `AuditEvent` and a transactional `OutboxEvent` in the same database transaction. Workflow, notification, document, asynchronous job and integration delivery remains to be implemented in subsequent increments.

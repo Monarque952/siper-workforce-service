@@ -16,6 +16,8 @@ model Organization {
   positions      Position[]
   memberships    Membership[]
   employees      Employee[]
+  auditEvents    AuditEvent[]
+  outboxEvents   OutboxEvent[]
 }
 
 model Establishment {
@@ -34,6 +36,17 @@ model Establishment {
 enum PrincipalKind {
   HUMAN
   SERVICE
+}
+
+enum AuditOutcome {
+  SUCCEEDED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  FAILED
 }
 
 model ExternalIdentity {
@@ -87,6 +100,49 @@ model CreationReceipt {
   membership     Membership @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([organizationId, membershipId, operation, key])
+}
+
+model AuditEvent {
+  id             String        @id @default(uuid())
+  organizationId String
+  actorIssuer    String
+  actorSubject   String
+  actorKind      PrincipalKind
+  action         String
+  resourceType   String
+  resourceId     String?
+  outcome        AuditOutcome  @default(SUCCEEDED)
+  correlationId  String
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, resourceType, resourceId, createdAt])
+  @@index([actorIssuer, actorSubject, createdAt])
+}
+
+model OutboxEvent {
+  id             String        @id @default(uuid())
+  organizationId String
+  eventType      String
+  aggregateType  String
+  aggregateId    String?
+  payload        Json
+  status         OutboxStatus  @default(PENDING)
+  attempts       Int           @default(0)
+  nextAttemptAt  DateTime      @default(now())
+  lockedAt       DateTime?
+  deliveredAt    DateTime?
+  lastError      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, createdAt])
 }
 
 model Employee {

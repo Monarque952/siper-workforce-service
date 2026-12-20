@@ -1,0 +1,179 @@
+# SIPER SIRH expansion roadmap
+
+This roadmap expands the completed SIPER workforce core into a modular HR information system. It is the delivery reference for the product owner, the SIPER implementation and the Monarque Auth integration. The phases are deliberately ordered by business dependency rather than by the number of screens or endpoints.
+
+## Baseline and scope
+
+The current SIPER API is complete for its original workforce perimeter: organization catalogs, employees, memberships, contracts, attendance, leave requests, dependents and scoped reports. That completion remains valid, but it must not be presented as completion of the expanded SIRH.
+
+The expanded product is composed of these bounded contexts:
+
+1. Platform: tenant boundary, authorization, audit, events, workflows, files, notifications and asynchronous jobs.
+2. Recruiting: requisitions, job offers, candidates, applications, interviews and offers of employment.
+3. Employee lifecycle: onboarding, offboarding, tasks, access handover and employee documents.
+4. Time and leave: calendars, schedules, shifts, timesheets, overtime, telework, policies, entitlements and holidays.
+5. Compensation and payroll: compensation history, pay components, benefits, deductions, pay runs and payslips.
+6. Talent: goals, reviews, feedback, performance plans, training and certifications.
+7. Expenses: missions, expenses, approvals and reimbursements.
+8. Workforce planning: headcount plans, budgets, open positions and succession.
+9. Integrations and compliance: imports, exports, webhooks, external connectors, retention and jurisdiction-specific reporting.
+
+SIPER remains a modular monolith initially. Each context owns its application services and public contract while sharing the same tenant, authorization, database transaction and delivery controls. Splitting into separate services is a later scaling decision, not a prerequisite for the functional work.
+
+## Delivery phases
+
+### Phase 0 — platform foundations (start now, Auth-independent)
+
+Deliverables:
+
+- append-only business audit records with actor, tenant, action, resource, outcome and correlation ID;
+- transactional outbox events with retry state and delivery ownership;
+- workflow primitives: definition, instance, task, assignment, due date, approval and terminal state;
+- notification abstraction with in-app, email and webhook channels behind providers;
+- document metadata and secure object-storage abstraction; binary content is not stored in normal API rows;
+- asynchronous job records for imports, exports, notifications and long-running operations;
+- shared permission catalogue and module-level authorization checks;
+- common lifecycle, idempotency, pagination, optimistic-concurrency and date/time conventions;
+- CI checks for migrations, OpenAPI compatibility, sensitive-log prevention and module smoke tests.
+
+Exit criteria: all platform primitives have migrations, service-level tests, OpenAPI contracts where applicable, audit coverage and a documented failure/retry policy. No module may bypass these primitives.
+
+### Phase 1 — recruiting and employee lifecycle
+
+Order:
+
+1. recruiting requisitions and job offers;
+2. candidates and applications;
+3. pipeline stages and interviews;
+4. offer approval and acceptance;
+5. onboarding templates, checklists and tasks;
+6. employee document requirements and document versions;
+7. offboarding checklists, departure reasons and access-handover tasks.
+
+Core state machines:
+
+- requisition: `DRAFT → OPEN → PAUSED → FILLED/CANCELLED`;
+- application: `APPLIED → SCREENING → INTERVIEW → OFFERED → HIRED/REJECTED/WITHDRAWN`;
+- onboarding/offboarding: `NOT_STARTED → IN_PROGRESS → BLOCKED → COMPLETED/CANCELLED`;
+- document: `REQUESTED → UPLOADED → UNDER_REVIEW → ACCEPTED/REJECTED/EXPIRED`.
+
+Exit criteria: a candidate can become an employee through an auditable workflow, required documents and tasks are visible, and offboarding can close access and preserve records without destructive deletion.
+
+### Phase 2 — time, schedules and leave administration
+
+Deliverables:
+
+- work calendars, time zones, recurring schedules, shifts and team assignments;
+- time entries, timesheets, corrections, approvals and overtime rules;
+- telework declarations and location policies;
+- leave policies, entitlement buckets, accruals, carry-over and holidays;
+- justified absences and supporting documents;
+- integration of the existing leave-request state machine with balances and policy validation.
+
+Dependencies: Phase 0 audit/workflow and Phase 1 employee assignments. Payroll must consume approved time results rather than raw attendance mutations.
+
+Exit criteria: an employee's payable/approved time and leave balance can be explained from immutable adjustments and policy decisions.
+
+### Phase 3 — talent and development
+
+Deliverables:
+
+- goals and measurable targets;
+- review cycles, evaluations and feedback visibility;
+- performance plans and follow-up actions;
+- training catalogue, sessions, enrolments, attendance and costs;
+- certifications, expiry dates and renewal tasks.
+
+Exit criteria: review and training histories are versioned, permissioned and auditable, with no accidental exposure of peer or manager feedback.
+
+### Phase 4 — expenses and workforce planning
+
+Deliverables:
+
+- missions, travel requests, expense lines, receipts and approval chains;
+- reimbursement statuses and accounting export references;
+- headcount plans, approved positions, budget envelopes and scenario versions;
+- succession candidates and readiness assessments.
+
+Exit criteria: every financial or planning decision has an approver, an audit trail and a stable export/reference for downstream systems.
+
+### Phase 5 — compensation and payroll
+
+This phase is deliberately gated by a jurisdiction decision. Payroll rules, taxes, social contributions, payslip contents, retention periods and legal declarations cannot be safely generalized.
+
+Deliverables after the jurisdiction/provider decision:
+
+- effective-dated salary and compensation history;
+- bonuses, allowances, deductions and benefits;
+- payroll periods, inputs, calculation results, approvals and corrections;
+- payslip metadata and secure delivery;
+- provider/import/export adapters and reconciliation reports.
+
+Exit criteria: payroll is reproducible, approvals are explicit, corrections do not rewrite history, and jurisdiction-specific compliance evidence is tested with synthetic data.
+
+### Phase 6 — integrations, reporting and compliance hardening
+
+Deliverables:
+
+- validated bulk import/export jobs with preview, errors and rollback strategy;
+- webhooks and event subscriptions with signatures, retries and replay protection;
+- connectors for approved accounting, calendar, storage, e-signature and payroll providers;
+- advanced workforce, compliance and operational reports;
+- retention, legal hold, subject-access and deletion/anonymization workflows;
+- production runbooks for backups, observability, rate limiting and incident response.
+
+Exit criteria: every external side effect is observable, retryable and attributable; production readiness is demonstrated separately from feature completeness.
+
+## Shared implementation contract
+
+Every new resource must define:
+
+- tenant and establishment scope;
+- create/read/update/archive or domain-specific delete semantics;
+- explicit states and allowed transitions;
+- validation and cross-record invariants;
+- authorization permissions and sensitive fields;
+- idempotency behavior for commands;
+- audit entries and domain events;
+- pagination/filtering and stable public identifiers;
+- OpenAPI schemas and negative tests;
+- migration, seed data and CI smoke coverage.
+
+Legal or financial records are never hard-deleted. Corrections are represented as new versions, adjustments or compensating records. Documents contain metadata in SIPER and use a replaceable encrypted object-storage provider.
+
+## Decisions required before gated work
+
+The following decisions are intentionally not guessed in code:
+
+1. countries and legal jurisdictions for payroll and HR retention;
+2. build-versus-provider decision for payroll and electronic signature;
+3. object-storage provider and malware-scanning policy;
+4. supported notification channels and email provider;
+5. organization timezone, workweek and holiday-calendar model;
+6. retention, legal-hold and anonymization requirements;
+7. accounting and calendar systems to integrate.
+
+## Monarque Auth parallel track
+
+All Phase 0 and the domain modules can use the existing SIPER auth adapter and synthetic principals. New module permissions remain SIPER-owned and are checked against local memberships. Real Monarque Auth qualification is a separate integration gate described in `AUTH-INTEGRATION-READINESS.md`; no business module should read Auth's database or wait for Auth implementation to begin.
+
+## Progress reporting
+
+Progress is reported against two baselines:
+
+- **Workforce core:** already complete according to `FUNCTIONAL-COVERAGE.md`.
+- **Expanded SIRH:** Phase 0 through Phase 6 are tracked separately; a global percentage is only published after product weights are approved.
+
+This prevents the original 100% delivery indicator from hiding the newly approved scope.
+
+## Current implementation status
+
+| Phase | Status | Evidence |
+|---|---|---|
+| 0 — platform foundations | In progress | Audit and transactional outbox are migrated and attached to every successful business write; workflow, notifications, files, jobs and CI gates remain to deliver. |
+| 1 — recruiting and employee lifecycle | Planned | Not started; contract design follows the Phase 0 conventions. |
+| 2 — time, schedules and leave administration | Planned | Existing attendance and leave requests are the compatibility baseline. |
+| 3 — talent and development | Planned | Not started. |
+| 4 — expenses and workforce planning | Planned | Not started. |
+| 5 — compensation and payroll | Gated | Requires jurisdiction and provider decisions. |
+| 6 — integrations and compliance | Planned | Depends on the event, job and retention foundations. |

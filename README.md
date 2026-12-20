@@ -36,6 +36,7 @@ Payroll, production operations, inventory, equipment management and biometric in
 SIPER is autonomous and does not depend on a particular client application or frontend framework. It integrates through HTTPS, JSON and versioned REST endpoints. Its compatibility contract with Monarque Auth is documented in [docs/CONNECT-COMPATIBILITY.md](docs/CONNECT-COMPATIBILITY.md).
 
 - [API and local walkthrough](docs/API.md)
+- [Expanded SIRH roadmap](docs/HR-SUITE-ROADMAP.md)
 - [OpenAPI contract](openapi/openapi.yaml)
 - [Authentication boundary](docs/AUTHENTICATION.md)
 - [Bootstrap and first administrator](docs/BOOTSTRAP.md)

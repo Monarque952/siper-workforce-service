@@ -4,6 +4,7 @@ import Fastify, { type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import type { Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
+import { recordMutation } from "./platform.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -59,7 +60,24 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     const organizationId = id.parse(request.headers["x-tenant-id"]);
     return db.$transaction(async tx => {
       const access = await authorize(tx, principal, organizationId, permission);
-      return run(tx, access);
+      const result = await run(tx, access);
+      if (request.method !== "GET") {
+        const route = request.routeOptions.url ?? request.url.split("?")[0];
+        const resourceType = route.split("/")[3] ?? "unknown";
+        const resourceId = result && typeof result === "object" && "id" in result
+          && typeof result.id === "string" ? result.id : null;
+        await recordMutation(tx, {
+          principal,
+          organizationId,
+          membershipId: access.membershipId,
+          correlationId: request.id,
+          action: request.method.toLowerCase(),
+          resourceType,
+          resourceId,
+          metadata: { route }
+        });
+      }
+      return result;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
