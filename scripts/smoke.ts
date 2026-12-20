@@ -626,6 +626,12 @@ try {
   assert.equal((await fetch(`${demo.url}/api/v1/workforce-plans/${workforcePlan.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/workforce-plans/${workforcePlan.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ plannedHeadcount: 13 }) })).status, 409);
   assert.equal((await fetch(`${demo.url}/api/v1/workforce-plans/${workforcePlan.id}/openings/${opening.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "FILLED" }) })).status, 200);
+  const successionCreated = await fetch(`${demo.url}/api/v1/succession-plans`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `succession-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ roleTitle: "Synthetic support lead", incumbentEmployeeId: visibleBody.items[0]!.id, readiness: "DEVELOPING", targetDate: "2027-12-31" }) });
+  assert.equal(successionCreated.status, 201);
+  const succession = await successionCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/succession-plans/${succession.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ readiness: "READY" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/succession-plans/${succession.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/succession-plans/${succession.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
 
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;

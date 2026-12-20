@@ -50,7 +50,7 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 
 ## Next increments
 
-1. Deliver workforce forecasting and succession cores.
+1. Deliver workforce forecasting and compensation linkage.
 2. Add workflow/notification, bulk import/export and webhook foundations.
 3. Qualify the live Monarque Auth contract and operational readiness in parallel.
 4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.

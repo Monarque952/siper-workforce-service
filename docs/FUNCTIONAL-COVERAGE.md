@@ -26,7 +26,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Performance | Employee goals with progress/lifecycle and review workflow with rating/feedback | Complete for performance core v1; calibration, 360 feedback and improvement plans pending |
 | Training | Course catalog, scheduled sessions, capacity-aware enrollments, certifications and renewal history | Complete for training core v1; learning-provider integrations pending |
 | Expenses | Expense reports, itemized amounts, approval/rejection and reimbursement lifecycle | Complete for expense core v1; receipt storage and payment-provider integration pending |
-| Workforce planning | Annual budgets, planned headcount, approved plans and planned position openings | Complete for planning core v1; forecasting, succession and compensation linkage pending |
+| Workforce planning | Annual budgets, planned headcount, approved plans, planned position openings and succession readiness | Complete for planning core v1; forecasting and compensation linkage pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
 
@@ -34,7 +34,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 - DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Deactivated establishments are removed from effective grants. Repeating a deletion returns a conflict instead of silently mutating history.
 - Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
-- Payroll, calibration, 360 feedback, improvement plans, receipt storage, forecasting, succession, rotation optimization, prorating, geofencing, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents/offboarding/time/training/expenses/planning core yet. They are extension modules, not silently missing CRUD operations.
+- Payroll, calibration, 360 feedback, improvement plans, receipt storage, forecasting, rotation optimization, prorating, geofencing, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents/offboarding/time/training/expenses/planning core yet. They are extension modules, not silently missing CRUD operations.
 - Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.
 
 ## Verification
