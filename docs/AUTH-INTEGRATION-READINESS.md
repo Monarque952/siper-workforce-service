@@ -12,6 +12,7 @@ SIPER is contract-ready for integration, but real integration remains blocked on
 - `npm run test:auth-contract` proves the positive human/service paths and rejects missing credentials, mixed grants, unapproved clients, wrong audience and ID-token type.
 - The synthetic smoke journey exercises tenant isolation, establishment isolation and authorization denials.
 - `GET /health` is liveness; `GET /health/ready` checks the PostgreSQL dependency and returns `503` when it is unavailable.
+- Fastify applies a 120 requests/minute process-local rate limit to all routes; production multi-instance deployments must use a shared limiter at the edge or cluster level.
 
 ## Auth-side evidence still required
 

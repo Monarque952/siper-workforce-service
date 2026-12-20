@@ -13,7 +13,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Leave | Filtered-overlap list and detail; reject overlapping active requests; create idempotently; approve, reject or cancel through explicit transitions | Complete |
 | Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile; logical delete | Complete |
 | Reports | Establishment-scoped workforce summary counts | Complete |
-| Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
+| Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
 
 ## Intentional boundaries
 

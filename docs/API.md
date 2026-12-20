@@ -6,6 +6,8 @@ The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints.
 
 Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.
 
+All routes are protected by a process-local rate limit of 120 requests per client IP per minute and return `429 rate_limited` when exceeded. A production multi-instance deployment must replace the default in-memory limiter store with a shared store at the edge or in the service cluster.
+
 | Path under /api/v1 | GET | POST | PATCH | DELETE |
 |---|---|---|---|---|
 | /organization | Selected organization | — | Rename or activate state | Deactivate |

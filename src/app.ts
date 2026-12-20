@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import type { Authenticate } from "./auth.js";
@@ -24,6 +25,16 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     logger: true, logController: new Fastify.LogController({ disableRequestLogging: true }),
     bodyLimit: 32 * 1024,
     requestIdHeader: false, genReqId: () => randomUUID()
+  });
+  app.register(rateLimit, {
+    global: true,
+    max: 120,
+    timeWindow: "1 minute",
+    errorResponseBuilder: (_request, context) => ({
+      statusCode: 429,
+      error: "Too Many Requests",
+      message: `Rate limit exceeded, retry in ${context.after}`
+    })
   });
   app.addHook("onRequest", async (request, reply) => {
     reply.header("X-Correlation-Id", request.id).header("Cache-Control", "no-store");
@@ -225,5 +236,7 @@ function publicError(error: unknown): ApiError {
       && typeof error.statusCode === "number" && [400, 413, 415].includes(error.statusCode)) {
     return new ApiError(error.statusCode, "invalid_request");
   }
+  if (error && typeof error === "object" && "statusCode" in error
+      && error.statusCode === 429) return new ApiError(429, "rate_limited");
   return new ApiError(500, "internal_error");
 }
