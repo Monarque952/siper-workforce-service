@@ -241,6 +241,33 @@ try {
   assert.equal(applicationScreened.status, 200);
   assert.equal((await applicationScreened.json() as { status: string }).status, "SCREENING");
 
+  const onboardingCreated = await fetch(`${demo.url}/api/v1/onboarding/cases`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `onboarding-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, startDate: "2026-04-01", dueDate: "2026-04-15", notes: "Synthetic onboarding" })
+  });
+  assert.equal(onboardingCreated.status, 201);
+  const onboarding = await onboardingCreated.json() as { id: string };
+  const taskCreated = await fetch(`${demo.url}/api/v1/onboarding/cases/${onboarding.id}/tasks`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `onboarding-task-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ title: "Collect identity document", dueDate: "2026-04-05" })
+  });
+  assert.equal(taskCreated.status, 201);
+  const onboardingTask = await taskCreated.json() as { id: string };
+  const taskStarted = await fetch(`${demo.url}/api/v1/onboarding/tasks/${onboardingTask.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "IN_PROGRESS" })
+  });
+  assert.equal(taskStarted.status, 200);
+  const taskCompleted = await fetch(`${demo.url}/api/v1/onboarding/tasks/${onboardingTask.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" })
+  });
+  assert.equal(taskCompleted.status, 200);
+  const onboardingStarted = await fetch(`${demo.url}/api/v1/onboarding/cases/${onboarding.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "IN_PROGRESS" })
+  });
+  assert.equal(onboardingStarted.status, 200);
+  const onboardingCompleted = await fetch(`${demo.url}/api/v1/onboarding/cases/${onboarding.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" })
+  });
+  assert.equal(onboardingCompleted.status, 200);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);
