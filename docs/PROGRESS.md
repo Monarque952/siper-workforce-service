@@ -4,7 +4,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 ## Current state
 
-**Overall product progress: 55%**
+**Overall product progress: 60%**
 
 **First API delivery: 100%**
 
@@ -12,11 +12,12 @@ The percentages below use a fixed product weighting. They describe implementatio
 |---|---:|---:|---:|---|
 | Service foundation and error handling | 10% | 100% | 10% | Fastify server, public health, correlation IDs, public errors |
 | Auth adapter boundary | 15% | 67% | 10% | JWT verifier, issuer/audience/client checks, local principal mapping; Auth qualification remains open |
-| Organizations and catalogs | 15% | 100% | 15% | Organizations, establishments, departments, positions, scoped permissions |
+| Organizations and catalogs | 10% | 100% | 10% | Organizations, establishments, departments, positions, scoped permissions |
 | Employee directory | 15% | 100% | 15% | Create, list, lookup, establishment filtering and idempotency |
+| Membership administration | 10% | 100% | 10% | Create, list, scope, update and revoke local organization memberships |
 | Contracts | 10% | 0% | 0% | Planned |
 | Attendance and absences | 10% | 0% | 0% | Planned |
-| Leave requests | 10% | 0% | 0% | Planned |
+| Leave requests | 5% | 0% | 0% | Planned |
 | Dependents | 5% | 0% | 0% | Planned |
 | Reports | 5% | 0% | 0% | Planned |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
@@ -31,13 +32,13 @@ The percentages below use a fixed product weighting. They describe implementatio
 - synthetic PGlite demo with operator, reader and service fixtures;
 - GitHub Actions validation on push and pull request;
 - tag-triggered release artifact packaging.
+- organization membership administration with local revocation.
 
 ## Next increments
 
-1. Add administration endpoints for organizations, identities, memberships and establishment grants.
-2. Add contract records and lifecycle rules.
-3. Add attendance and leave workflows with audit history.
-4. Add dependent data with explicit sensitive-field authorization.
-5. Add reports and qualify the live Monarque Auth contract.
+1. Add contract records and lifecycle rules.
+2. Add attendance and leave workflows with audit history.
+3. Add dependent data with explicit sensitive-field authorization.
+4. Add reports and qualify the live Monarque Auth contract.
 
 The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.

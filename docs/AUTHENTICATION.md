@@ -39,7 +39,7 @@ Configure `SIPER_ISSUER` and `SIPER_JWKS_URL` as trusted HTTPS URLs. Configure d
 
 The initial profile expects RS256, the payload claim `typ=Bearer`, a string `scope`, an approved `azp`, a non-empty `sub`, exact issuer, the SIPER audience, `exp` and `iat`. The verifier checks `nbf` when present and caps token age at five minutes. It rejects mixed human and service grants. These parameters still need confirmation against the qualified issuer. Local access changes apply on the next request. Global revocation can take until token expiry. There is no online session check in this release.
 
-Register an active ExternalIdentity with the exact issuer, subject and kind. Grant an active Membership in an active Organization with explicit permission strings and either specific EstablishmentGrant rows or allEstablishments. The default membership is inactive with no access. The demo creates these records in memory. Persistent onboarding, invitations and role administration are pending.
+Register an ExternalIdentity with the exact issuer, subject and kind. The `POST /api/v1/memberships` and `PATCH /api/v1/memberships/:id` endpoints let an organization-wide `hr:admin` member create, scope, update or revoke a local Membership with explicit permission strings and either specific EstablishmentGrant rows or `allEstablishments`. The default membership is inactive with no access. Revoking a membership does not delete the global identity or employee record. Persistent invitations and Auth account provisioning remain separate.
 
 ## Recommended HR permissions
 

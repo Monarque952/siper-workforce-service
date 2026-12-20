@@ -17,6 +17,7 @@ function stop() {
 
 type DemoSession = {
   url: string;
+  issuer: string;
   operator: string;
   reader: string;
   organizationId: string;
@@ -91,6 +92,38 @@ try {
 
   const crossOrganization = await fetch(`${demo.url}/api/v1/employees`, { headers: headers(demo.operator, demo.otherOrganizationId) });
   assert.equal(crossOrganization.status, 403);
+
+  const membershipPayload = {
+    issuer: demo.issuer, subject: `ci-member-${startedAt}`, kind: "HUMAN", active: false,
+    allEstablishments: false, establishmentIds: [demo.north], permissions: ["hr:employees:read"]
+  };
+  const membershipKey = `membership-${startedAt}`;
+  const adminHeaders = headers(demo.operator, demo.organizationId, membershipKey);
+  const membershipCreated = await fetch(`${demo.url}/api/v1/memberships`, {
+    method: "POST", headers: { ...adminHeaders, "Content-Type": "application/json" }, body: JSON.stringify(membershipPayload)
+  });
+  assert.equal(membershipCreated.status, 201);
+  const membership = await membershipCreated.json() as { id: string };
+  const membershipReplay = await fetch(`${demo.url}/api/v1/memberships`, {
+    method: "POST", headers: { ...adminHeaders, "Content-Type": "application/json" }, body: JSON.stringify(membershipPayload)
+  });
+  assert.equal(membershipReplay.status, 201);
+  assert.deepEqual(await membershipReplay.json(), membership);
+
+  const membershipList = await fetch(`${demo.url}/api/v1/memberships`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(membershipList.status, 200);
+  const membershipItems = await membershipList.json() as { items: Array<{ id: string; active: boolean; subject: string; establishmentIds: string[] }> };
+  const createdMembership = membershipItems.items.find(item => item.id === membership.id);
+  assert.ok(createdMembership);
+  assert.equal(createdMembership.active, false);
+  assert.equal(createdMembership.subject, membershipPayload.subject);
+  assert.deepEqual(createdMembership.establishmentIds, [demo.north]);
+
+  const activated = await fetch(`${demo.url}/api/v1/memberships/${membership.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ active: true })
+  });
+  assert.equal(activated.status, 200);
+  assert.equal((await activated.json() as { active: boolean }).active, true);
   console.log("SIPER smoke checks passed");
 } finally {
   stop();

@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: SIPER Workforce API
   version: 0.1.0
+  license:
+    name: SIPER Source-Available License
+    url: https://github.com/jupi-z/siper-workforce-service/blob/main/LICENSE
   description: >-
     The API validates a bearer access token for siper-api. Human clients require
     siper:access and service clients require siper:service. SIPER resolves local
@@ -14,6 +17,7 @@ paths:
   /health:
     get:
       security: []
+      operationId: getHealth
       summary: Process liveness
       responses:
         '200':
@@ -27,9 +31,11 @@ paths:
                   service: { type: string }
                   status: { const: ok }
                   version: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1:
     get:
       security: []
+      operationId: getApiIndex
       summary: Public resource index
       responses:
         '200':
@@ -43,10 +49,12 @@ paths:
                   name: { type: string }
                   version: { type: string }
                   resources: { type: array, items: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/establishments:
     parameters:
       - $ref: '#/components/parameters/TenantId'
     get:
+      operationId: listEstablishments
       summary: List visible establishments
       description: Requires hr:organization:read in the selected organization.
       parameters:
@@ -64,6 +72,7 @@ paths:
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
     post:
+      operationId: createEstablishment
       summary: Create a record in establishments
       description: Requires hr:organization:write across the entire organization.
       parameters:
@@ -89,6 +98,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/TenantId'
     get:
+      operationId: listDepartments
       summary: List visible departments
       description: Requires hr:organization:read in the selected organization.
       parameters:
@@ -106,6 +116,7 @@ paths:
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
     post:
+      operationId: createDepartment
       summary: Create a record in departments
       description: Requires hr:organization:write across the entire organization.
       parameters:
@@ -131,6 +142,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/TenantId'
     get:
+      operationId: listPositions
       summary: List visible positions
       description: Requires hr:organization:read in the selected organization.
       parameters:
@@ -148,6 +160,7 @@ paths:
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
     post:
+      operationId: createPosition
       summary: Create a record in positions
       description: Requires hr:organization:write across the entire organization.
       parameters:
@@ -173,6 +186,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/TenantId'
     get:
+      operationId: listEmployees
       summary: List visible employees
       description: Requires hr:employees:read in the selected organization.
       parameters:
@@ -193,6 +207,7 @@ paths:
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
     post:
+      operationId: createEmployee
       summary: Create a record in employees
       description: Requires hr:employees:write and access to the target establishment.
       parameters:
@@ -218,8 +233,86 @@ paths:
         '422': { $ref: '#/components/responses/InvalidReference' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/memberships:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listMemberships
+      summary: List organization memberships
+      description: Requires hr:admin and organization-wide establishment access. Identity status is read from the local external identity link.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Membership page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createMembership
+      summary: Create an organization membership
+      description: Requires hr:admin and organization-wide establishment access. The identity is keyed by issuer and subject. The account remains globally owned by Monarque Auth.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MembershipInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/memberships/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      operationId: updateMembership
+      summary: Update or revoke an organization membership
+      description: Requires hr:admin and organization-wide establishment access. Setting active to false revokes SIPER access while retaining the global identity and employee record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MembershipPatch' }
+      responses:
+        '200':
+          description: Updated membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/employees/{id}:
     get:
+      operationId: getEmployee
       summary: Read the directory fields of one visible employee
       description: Requires hr:employees:read in the selected organization.
       parameters:
@@ -354,6 +447,50 @@ components:
         establishmentId: { $ref: '#/components/schemas/Id' }
         departmentId: { $ref: '#/components/schemas/Id' }
         positionId: { $ref: '#/components/schemas/Id' }
+    MembershipInput:
+      type: object
+      additionalProperties: false
+      required: [issuer, subject, kind, establishmentIds, permissions]
+      properties:
+        issuer: { type: string, format: uri, maxLength: 500 }
+        subject: { type: string, minLength: 1, maxLength: 500 }
+        kind: { type: string, enum: [HUMAN, SERVICE] }
+        employeeId: { $ref: '#/components/schemas/OptionalId' }
+        active: { type: boolean, default: false }
+        allEstablishments: { type: boolean, default: false }
+        establishmentIds: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Id' } }
+        permissions: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z][a-z0-9:._-]*$' } }
+    MembershipPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        employeeId: { $ref: '#/components/schemas/OptionalId' }
+        active: { type: boolean }
+        allEstablishments: { type: boolean }
+        establishmentIds: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Id' } }
+        permissions: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z][a-z0-9:._-]*$' } }
+    Membership:
+      type: object
+      required: [id, issuer, subject, kind, identityActive, active, employeeId, allEstablishments, establishmentIds, permissions]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        issuer: { type: string, format: uri }
+        subject: { type: string }
+        kind: { type: string, enum: [HUMAN, SERVICE] }
+        identityActive: { type: boolean }
+        active: { type: boolean }
+        employeeId: { $ref: '#/components/schemas/OptionalId' }
+        allEstablishments: { type: boolean }
+        establishmentIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        permissions: { type: array, items: { type: string } }
+    MembershipPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Membership' }
     Employee:
       type: object
       additionalProperties: false

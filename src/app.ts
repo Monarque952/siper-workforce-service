@@ -5,8 +5,9 @@ import { ZodError } from "zod";
 import type { Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import {
-  authorize, catalog, createCatalogEntry, createEmployee, employee, employeePage,
-  employees, id, idempotencyKey, namedRecord, newEmployee, page, type Access
+  authorize, catalog, createCatalogEntry, createEmployee, createMembership, employee, employeePage,
+  employees, id, idempotencyKey, membershipInput, membershipPatch, memberships, namedRecord,
+  newEmployee, page, type Access, updateMembership
 } from "./workforce.js";
 
 export function buildApp(db: PrismaClient, authenticate: Authenticate) {
@@ -33,7 +34,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees"]
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -68,6 +69,17 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
         newEmployee.parse(request.body)));
     return reply.code(201).header("Location", "/api/v1/employees/" + created.id).send(created);
   });
+  app.get("/api/v1/memberships", request => scoped(request, "hr:admin",
+    (tx, access) => memberships(tx, access, page.parse(request.query))));
+  app.post("/api/v1/memberships", async (request, reply) => {
+    const created = await scoped(request, "hr:admin", (tx, access) =>
+      createMembership(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        membershipInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/memberships/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
+    scoped(request, "hr:admin", (tx, access) =>
+      updateMembership(tx, access, id.parse(request.params.id), membershipPatch.parse(request.body))));
   return app;
 }
 

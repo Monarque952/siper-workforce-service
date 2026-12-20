@@ -46,7 +46,7 @@ async function seed() {
     const membership = await db.membership.create({ data: {
       organizationId, active: true, allEstablishments: admin, identityId: identity.id,
       permissions: ["hr:employees:read", "hr:organization:read",
-        ...(admin ? ["hr:employees:write", "hr:organization:write"] : [])]
+        ...(admin ? ["hr:employees:write", "hr:organization:write", "hr:admin"] : [])]
     } });
     if (!admin) {
       await db.establishmentGrant.create({ data: {
@@ -83,7 +83,7 @@ try {
   await mkdir(".siper-demo", { recursive: true });
   const url = await app.listen({ host, port: Number(process.env.SIPER_DEMO_PORT ?? 3100) });
   async function refresh() {
-    const session = { url, ...fixtures, operator: await sign("operator"),
+    const session = { url, issuer, ...fixtures, operator: await sign("operator"),
       reader: await sign("reader"), service: await sign("service") };
     await writeFile(file, JSON.stringify(session, null, 2), { mode: 0o600 });
   }

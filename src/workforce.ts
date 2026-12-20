@@ -22,6 +22,32 @@ export const page = z.object({
 }).strict();
 export const employeePage = page.extend({ establishmentId: id.optional() });
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
+const permission = z.string().trim().min(1).max(100).regex(/^[a-z][a-z0-9:._-]*$/);
+const issuer = z.string().url().max(500);
+const subject = z.string().trim().min(1).max(500);
+const principalKind = z.enum(["HUMAN", "SERVICE"]);
+const establishmentIds = z.array(id).max(100);
+export const membershipInput = z.object({
+  issuer, subject, kind: principalKind, employeeId: id.optional(), active: z.boolean().default(false),
+  allEstablishments: z.boolean().default(false), establishmentIds: establishmentIds.default([]),
+  permissions: z.array(permission).max(100).default([])
+}).strict().superRefine((value, context) => {
+  if (!value.allEstablishments && value.establishmentIds.length === 0) {
+    context.addIssue({ code: "custom", path: ["establishmentIds"], message: "At least one establishment is required unless allEstablishments is true" });
+  }
+  if (value.allEstablishments && value.establishmentIds.length > 0) {
+    context.addIssue({ code: "custom", path: ["establishmentIds"], message: "Cannot combine allEstablishments with establishmentIds" });
+  }
+});
+export const membershipPatch = z.object({
+  employeeId: id.nullable().optional(), active: z.boolean().optional(),
+  allEstablishments: z.boolean().optional(), establishmentIds: establishmentIds.optional(),
+  permissions: z.array(permission).max(100).optional()
+}).strict().superRefine((value, context) => {
+  if (value.allEstablishments === true && value.establishmentIds && value.establishmentIds.length > 0) {
+    context.addIssue({ code: "custom", path: ["establishmentIds"], message: "Cannot combine allEstablishments with establishmentIds" });
+  }
+});
 
 export async function authorize(db: Db, principal: Principal, organizationId: string, permission: string) {
   const membership = await db.membership.findFirst({
@@ -39,6 +65,10 @@ export async function authorize(db: Db, principal: Principal, organizationId: st
   return { organizationId, membershipId: membership.id, establishments };
 }
 export type Access = Awaited<ReturnType<typeof authorize>>;
+
+function organizationAdmin(access: Access) {
+  if (access.establishments !== null) throw new ApiError(403, "forbidden");
+}
 
 function scopedEstablishments(access: Access, requested?: string) {
   if (requested && access.establishments && !access.establishments.includes(requested)) {
@@ -142,4 +172,93 @@ export function createCatalogEntry(db: Db, access: Access, kind: Catalog, key: s
     if (kind === "departments") return db.department.create({ data });
     return db.position.create({ data });
   });
+}
+
+const membershipSelect = {
+  id: true, active: true, allEstablishments: true, employeeId: true, permissions: true,
+  identity: { select: { issuer: true, subject: true, kind: true, active: true } },
+  grants: { select: { establishmentId: true } }
+} as const;
+
+function membershipResult(row: { id: string; active: boolean; allEstablishments: boolean; employeeId: string | null; permissions: string[]; identity: { issuer: string; subject: string; kind: string; active: boolean }; grants: { establishmentId: string }[] }) {
+  return {
+    id: row.id, issuer: row.identity.issuer, subject: row.identity.subject, kind: row.identity.kind,
+    identityActive: row.identity.active, active: row.active, employeeId: row.employeeId,
+    allEstablishments: row.allEstablishments, establishmentIds: row.grants.map(grant => grant.establishmentId),
+    permissions: row.permissions
+  };
+}
+
+export async function memberships(db: Db, access: Access, query: z.infer<typeof page>) {
+  organizationAdmin(access);
+  const { where, ...options } = paging(query);
+  const rows = await db.membership.findMany({
+    ...options, where: { ...where, organizationId: access.organizationId }, select: membershipSelect
+  });
+  return result(rows.map(membershipResult), query.limit);
+}
+
+async function validateMembershipTarget(db: Db, organizationId: string, employeeId: string | null | undefined,
+  allEstablishments: boolean, establishmentIds: string[]) {
+  if (employeeId) {
+    const employee = await db.employee.findFirst({ where: { id: employeeId, organizationId }, select: { id: true } });
+    if (!employee) throw new ApiError(422, "invalid_reference");
+  }
+  if (allEstablishments) return;
+  const count = await db.establishment.count({ where: { organizationId, id: { in: establishmentIds } } });
+  if (count !== establishmentIds.length) throw new ApiError(422, "invalid_reference");
+}
+
+async function saveEstablishmentGrants(db: Db, organizationId: string, membershipId: string,
+  allEstablishments: boolean, establishmentIds: string[]) {
+  await db.establishmentGrant.deleteMany({ where: { organizationId, membershipId } });
+  if (!allEstablishments && establishmentIds.length > 0) {
+    await db.establishmentGrant.createMany({
+      data: establishmentIds.map(establishmentId => ({ organizationId, membershipId, establishmentId }))
+    });
+  }
+}
+
+export function createMembership(db: Db, access: Access, key: string, input: z.infer<typeof membershipInput>) {
+  organizationAdmin(access);
+  return createOnce(db, access, "memberships", key, input, async resourceId => {
+    await validateMembershipTarget(db, access.organizationId, input.employeeId, input.allEstablishments, input.establishmentIds);
+    const identity = await db.externalIdentity.upsert({
+      where: { issuer_subject: { issuer: input.issuer, subject: input.subject } },
+      update: {}, create: { issuer: input.issuer, subject: input.subject, kind: input.kind }
+    });
+    if (identity.kind !== input.kind) throw new ApiError(409, "identity_kind_conflict");
+    await db.membership.create({
+      data: { id: resourceId, organizationId: access.organizationId, identityId: identity.id,
+        employeeId: input.employeeId, active: input.active, allEstablishments: input.allEstablishments,
+        permissions: input.permissions }
+    });
+    await saveEstablishmentGrants(db, access.organizationId, resourceId, input.allEstablishments, input.establishmentIds);
+  });
+}
+
+export async function updateMembership(db: Db, access: Access, membershipId: string,
+  input: z.infer<typeof membershipPatch>) {
+  organizationAdmin(access);
+  const current = await db.membership.findFirst({
+    where: { id: membershipId, organizationId: access.organizationId },
+    select: { active: true, allEstablishments: true, employeeId: true, permissions: true, grants: { select: { establishmentId: true } } }
+  });
+  if (!current) throw new ApiError(404, "not_found");
+  const nextEmployeeId = input.employeeId === undefined ? current.employeeId : input.employeeId;
+  const nextAll = input.allEstablishments ?? current.allEstablishments;
+  const nextEstablishments = input.establishmentIds ?? current.grants.map(grant => grant.establishmentId);
+  await validateMembershipTarget(db, access.organizationId, nextEmployeeId, nextAll, nextEstablishments);
+  await db.membership.update({
+    where: { organizationId_id: { organizationId: access.organizationId, id: membershipId } },
+    data: { employeeId: nextEmployeeId, active: input.active ?? current.active,
+      allEstablishments: nextAll, permissions: input.permissions ?? current.permissions }
+  });
+  if (input.allEstablishments !== undefined || input.establishmentIds !== undefined) {
+    await saveEstablishmentGrants(db, access.organizationId, membershipId, nextAll, nextEstablishments);
+  }
+  const row = await db.membership.findUniqueOrThrow({
+    where: { organizationId_id: { organizationId: access.organizationId, id: membershipId } }, select: membershipSelect
+  });
+  return membershipResult(row);
 }
