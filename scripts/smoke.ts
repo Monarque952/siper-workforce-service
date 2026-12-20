@@ -315,6 +315,18 @@ try {
   });
   assert.equal(offboardingCompleted.status, 200);
 
+  const timeCreated = await fetch(`${demo.url}/api/v1/time-entries`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `time-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-01", startAt: "2026-06-01T08:00:00.000Z", endAt: "2026-06-01T16:00:00.000Z", kind: "REGULAR" })
+  });
+  assert.equal(timeCreated.status, 201);
+  const timeEntry = await timeCreated.json() as { id: string };
+  const overlapTime = await fetch(`${demo.url}/api/v1/time-entries`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `time-overlap-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-01", startAt: "2026-06-01T12:00:00.000Z", endAt: "2026-06-01T17:00:00.000Z", kind: "OVERTIME" }) });
+  assert.equal(overlapTime.status, 409);
+  const timeSubmitted = await fetch(`${demo.url}/api/v1/time-entries/${timeEntry.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) });
+  assert.equal(timeSubmitted.status, 200);
+  const timeApproved = await fetch(`${demo.url}/api/v1/time-entries/${timeEntry.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) });
+  assert.equal(timeApproved.status, 200);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);

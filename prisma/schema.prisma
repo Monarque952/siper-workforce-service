@@ -26,6 +26,7 @@ model Organization {
   documents      EmployeeDocument[]
   offboardingCases OffboardingCase[]
   offboardingTasks OffboardingTask[]
+  timeEntries     TimeEntry[]
 }
 
 model Establishment {
@@ -111,6 +112,19 @@ enum EmployeeDocumentStatus {
   ACCEPTED
   REJECTED
   EXPIRED
+}
+
+enum TimeEntryKind {
+  REGULAR
+  OVERTIME
+  TELEWORK
+}
+
+enum TimeEntryStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
 }
 
 model ExternalIdentity {
@@ -362,6 +376,27 @@ model OffboardingTask {
   @@index([organizationId, status, id])
 }
 
+model TimeEntry {
+  id             String          @id @default(uuid())
+  organizationId String
+  employeeId     String
+  workDate       DateTime        @db.Date
+  startAt        DateTime
+  endAt          DateTime
+  kind           TimeEntryKind   @default(REGULAR)
+  status         TimeEntryStatus @default(DRAFT)
+  note           String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee        @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, workDate, id])
+  @@index([organizationId, status, workDate])
+}
+
 model Employee {
   id              String         @id @default(uuid())
   organizationId  String
@@ -385,6 +420,7 @@ model Employee {
   onboardingCases OnboardingCase[]
   documents        EmployeeDocument[]
   offboardingCases OffboardingCase[]
+  timeEntries      TimeEntry[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
