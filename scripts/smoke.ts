@@ -401,7 +401,7 @@ try {
   assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${thirdTeleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 409);
   assert.equal((await fetch(`${demo.url}/api/v1/telework-policies/${teleworkPolicy.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
 
-  const policyCreated = await fetch(`${demo.url}/api/v1/leave-policies`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `policy-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ name: `Annual ${startedAt}`, type: "ANNUAL", annualDays: 25 }) });
+  const policyCreated = await fetch(`${demo.url}/api/v1/leave-policies`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `policy-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ name: `Annual ${startedAt}`, type: "ANNUAL", annualDays: 25, accrualEnabled: true, carryOverLimit: 5 }) });
   assert.equal(policyCreated.status, 201);
   const policy = await policyCreated.json() as { id: string };
   const balanceCreated = await fetch(`${demo.url}/api/v1/leave-balances`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `balance-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, policyId: policy.id, year: 2026, allocatedDays: 25 }) });
@@ -458,6 +458,19 @@ try {
   const nextYearBalanceDetail = await fetch(`${demo.url}/api/v1/leave-balances/${nextYearBalance.id}`, { headers: headers(demo.reader, demo.organizationId) });
   assert.equal(nextYearBalanceDetail.status, 200);
   assert.equal((await nextYearBalanceDetail.json() as { usedDays: number }).usedDays, 1);
+  const accrualRunCreated = await fetch(`${demo.url}/api/v1/leave-accrual-runs`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `accrual-2028-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ policyId: policy.id, year: 2028 }) });
+  assert.equal(accrualRunCreated.status, 201);
+  const accrualRun = await accrualRunCreated.json() as { id: string };
+  const accrualRunDetail = await fetch(`${demo.url}/api/v1/leave-accrual-runs/${accrualRun.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(accrualRunDetail.status, 200);
+  const accrualBody = await accrualRunDetail.json() as { createdCount: number; skippedCount: number };
+  assert.ok(accrualBody.createdCount >= 1);
+  assert.equal(accrualBody.skippedCount, 0);
+  const accrualBalanceList = await fetch(`${demo.url}/api/v1/leave-balances?year=2028&employeeId=${visibleBody.items[0]!.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(accrualBalanceList.status, 200);
+  const accrualBalance = (await accrualBalanceList.json() as { items: Array<{ allocatedDays: number; carriedDays: number }> }).items[0];
+  assert.equal(accrualBalance?.allocatedDays, 25);
+  assert.equal(accrualBalance?.carriedDays, 5);
 
   const scheduleCreated = await fetch(`${demo.url}/api/v1/work-schedules`, {
     method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-${startedAt}`), "Content-Type": "application/json" },

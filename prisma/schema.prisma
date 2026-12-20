@@ -29,6 +29,7 @@ model Organization {
   timeEntries     TimeEntry[]
   leavePolicies   LeavePolicy[]
   leaveBalances   LeaveBalance[]
+  leaveAccrualRuns LeaveAccrualRun[]
   holidayCalendars HolidayCalendar[]
   workSchedules   WorkSchedule[]
   scheduleAssignments WorkScheduleAssignment[]
@@ -557,11 +558,14 @@ model LeavePolicy {
   name           String
   type           LeaveType
   annualDays     Int
+  accrualEnabled Boolean       @default(false)
+  carryOverLimit Int           @default(0)
   active         Boolean       @default(true)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   balances       LeaveBalance[]
+  accrualRuns    LeaveAccrualRun[]
 
   @@unique([organizationId, name])
   @@index([organizationId, type, active])
@@ -584,6 +588,21 @@ model LeaveBalance {
 
   @@unique([organizationId, employeeId, policyId, year])
   @@index([organizationId, employeeId, year])
+}
+
+model LeaveAccrualRun {
+  id             String      @id @default(uuid())
+  organizationId String
+  policyId       String
+  year           Int
+  createdCount   Int         @default(0)
+  skippedCount   Int         @default(0)
+  createdAt      DateTime    @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  policy         LeavePolicy @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, policyId, year])
+  @@index([organizationId, year])
 }
 
 model Employee {

@@ -25,6 +25,7 @@ import { calendar, calendarInput, calendarPage, calendarPatch, calendars, create
 import { assignment, assignmentInput, assignmentPage, assignmentPatch, assignments, createAssignment, createSchedule, createScheduleDay, deleteAssignment, deleteSchedule, deleteScheduleDay, schedule, scheduleDay, scheduleDayInput, scheduleDayPatch, scheduleDays, scheduleInput, schedulePage, schedulePatch, schedules, updateAssignment, updateSchedule, updateScheduleDay } from "./schedules.js";
 import { createOvertimeRule, deleteOvertimeRule, overtimeRule, overtimeRuleInput, overtimeRulePage, overtimeRulePatch, overtimeRules, timeSummary, timeSummaryQuery, updateOvertimeRule } from "./overtime.js";
 import { createTeleworkDeclaration, createTeleworkPolicy, deleteTeleworkDeclaration, deleteTeleworkPolicy, teleworkDeclaration, teleworkDeclarationInput, teleworkDeclarationPage, teleworkDeclarations, teleworkPolicies, teleworkPolicy, teleworkPolicyInput, teleworkPolicyPage, teleworkPolicyPatch, teleworkDeclarationPatch, updateTeleworkDeclaration, updateTeleworkPolicy } from "./telework.js";
+import { accrualRun, accrualRunInput, accrualRunPage, accrualRuns, createAccrualRun } from "./leave_accrual.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -81,7 +82,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "holiday-calendars", "work-schedules", "work-schedule-assignments", "overtime-rules", "telework-policies", "telework-declarations", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "leave-accrual-runs", "holiday-calendars", "work-schedules", "work-schedule-assignments", "overtime-rules", "telework-policies", "telework-declarations", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -292,6 +293,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.post("/api/v1/leave-balances", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createBalance(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), balanceInput.parse(request.body))); return reply.code(201).send(created); });
   app.get<{ Params: { id: string } }>("/api/v1/leave-balances/:id", request => scoped(request, "hr:leave:read", (tx, access) => balance(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/leave-balances/:id", request => scoped(request, "hr:leave:write", (tx, access) => updateBalance(tx, access, id.parse(request.params.id), balancePatch.parse(request.body))));
+  app.get("/api/v1/leave-accrual-runs", request => scoped(request, "hr:leave:read", (tx, access) => accrualRuns(tx, access, accrualRunPage.parse(request.query))));
+  app.post("/api/v1/leave-accrual-runs", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createAccrualRun(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), accrualRunInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/leave-accrual-runs/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/leave-accrual-runs/:id", request => scoped(request, "hr:leave:read", (tx, access) => accrualRun(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/holiday-calendars", request => scoped(request, "hr:organization:read", (tx, access) => calendars(tx, access, calendarPage.parse(request.query))));
   app.post("/api/v1/holiday-calendars", async (request, reply) => { const created = await scoped(request, "hr:organization:write", (tx, access) => createCalendar(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), calendarInput.parse(request.body))); return reply.code(201).send(created); });
   app.get<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id", request => scoped(request, "hr:organization:read", (tx, access) => calendar(tx, access, id.parse(request.params.id))));

@@ -17,7 +17,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Employee documents | Secure-storage metadata references, expiry dates, review/acceptance lifecycle, scoped sensitive reads and logical deletion | Complete for metadata core v1; binary provider integration pending |
 | Offboarding | Employee exit cases and tasks; reasons, due dates, explicit transitions and completion blocking while tasks remain open | Complete for process core v1; access revocation automation pending |
 | Time entries | Regular, overtime and telework entries; overlap prevention; draft/submitted/approved/rejected workflow; scoped corrections and logical deletion | Complete for time-entry core v1 |
-| Leave administration | Leave policies and annual employee balances; allocated/carried/used counters; scoped CRUD and idempotent creation | Complete for balance core v1; accrual and carry-over automation pending |
+| Leave administration | Leave policies and annual employee balances; allocated/carried/used counters; annual accrual runs; capped carry-over; scoped CRUD and idempotent creation | Complete for balance/accrual core v1; prorating and jurisdiction-specific acquisition rules pending |
 | Holiday calendars | Organization calendars with timezone, active state and dated/recurring holidays; optional leave-day exclusion | Complete for calendar core v1 and leave integration |
 | Work schedules | Weekly schedule intervals, timezone, employee assignments, effective date ranges and overlap prevention | Complete for schedule core v1; shifts, rotation and overtime rules pending |
 | Overtime | Threshold rules, multipliers, approved-time summary and daily/weekly excess calculation | Complete for calculation core v1; payroll valuation and collective-agreement variants pending |
@@ -29,7 +29,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 - DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Deactivated establishments are removed from effective grants. Repeating a deletion returns a conflict instead of silently mutating history.
 - Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
-- Payroll, performance, training, rotating shifts, accrual automation, geofencing, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents/offboarding/time core yet. They are extension modules, not silently missing CRUD operations.
+- Payroll, performance, training, rotating shifts, prorating, geofencing, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents/offboarding/time core yet. They are extension modules, not silently missing CRUD operations.
 - Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.
 
 ## Verification

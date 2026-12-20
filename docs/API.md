@@ -49,6 +49,8 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /leave-policies/{id} | One leave policy | — | Update or deactivate | Deactivate |
 | /leave-balances | Employee leave balances | Create a balance | — |
 | /leave-balances/{id} | One leave balance | — | Adjust counters | — |
+| /leave-accrual-runs | Annual leave accrual runs | Run a year/policy accrual | — | — |
+| /leave-accrual-runs/{id} | One accrual run | — | — | — |
 | /holiday-calendars | Organization holiday calendars | Create a calendar | — |
 | /holiday-calendars/{id} | One holiday calendar | — | Rename, timezone or state | Deactivate |
 | /holiday-calendars/{id}/holidays | Holidays in one calendar | Create a holiday | — |
@@ -87,6 +89,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - Offboarding requires `hr:offboarding:read` or `hr:offboarding:write`. Cases use the same explicit lifecycle controls as onboarding and cannot be completed while a task remains open. Completion currently closes the process record only; employee archiving and external access revocation require explicit downstream workflow integrations.
 - Time entries require `hr:time:read` or `hr:time:write`. Entries support `REGULAR`, `OVERTIME` and `TELEWORK`, reject overlapping non-rejected intervals for the same employee, and transition `DRAFT → SUBMITTED → APPROVED` or `REJECTED`.
 - Leave administration uses the existing `hr:leave:read/write` permissions. Policies define annual entitlement days and balances track allocated, carried and used days per employee, policy and year. Approved requests consume configured balances atomically; configured holidays can be excluded through `holidayCalendarId`. Automatic accrual and carry-over remain a later rules engine.
+- Leave policies can enable annual accrual and cap carry-over. An accrual run is organization-wide, requires administration scope, is idempotent per policy/year, creates only missing balances, and records created/skipped counts. Carry-over is computed as `max(0, allocated + carried - used)` capped by the policy limit.
 - When an active policy/balance exists for the request type and calendar year, approving a leave request consumes its inclusive calendar-day count atomically; approval is rejected with `leave_balance_insufficient` when the available balance is too low, and cancelling an approved request returns those days.
 - A leave request may include `holidayCalendarId`; when supplied, configured holidays inside the requested interval are excluded from the consumed day count.
 - Work schedules use `hr:time:read/write`. A schedule defines one interval per weekday in local minutes and employee assignments use non-overlapping effective date ranges. Schedule assignments are scoped to the caller's establishment grants.
