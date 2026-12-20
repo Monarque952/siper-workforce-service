@@ -27,6 +27,8 @@ model Organization {
   offboardingCases OffboardingCase[]
   offboardingTasks OffboardingTask[]
   timeEntries     TimeEntry[]
+  leavePolicies   LeavePolicy[]
+  leaveBalances   LeaveBalance[]
 }
 
 model Establishment {
@@ -397,6 +399,41 @@ model TimeEntry {
   @@index([organizationId, status, workDate])
 }
 
+model LeavePolicy {
+  id             String        @id @default(uuid())
+  organizationId String
+  name           String
+  type           LeaveType
+  annualDays     Int
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  balances       LeaveBalance[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, type, active])
+}
+
+model LeaveBalance {
+  id             String        @id @default(uuid())
+  organizationId String
+  employeeId     String
+  policyId       String
+  year           Int
+  allocatedDays  Int
+  carriedDays    Int           @default(0)
+  usedDays       Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee      @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  policy         LeavePolicy   @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, policyId, year])
+  @@index([organizationId, employeeId, year])
+}
+
 model Employee {
   id              String         @id @default(uuid())
   organizationId  String
@@ -421,6 +458,7 @@ model Employee {
   documents        EmployeeDocument[]
   offboardingCases OffboardingCase[]
   timeEntries      TimeEntry[]
+  leaveBalances    LeaveBalance[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)

@@ -327,6 +327,16 @@ try {
   const timeApproved = await fetch(`${demo.url}/api/v1/time-entries/${timeEntry.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) });
   assert.equal(timeApproved.status, 200);
 
+  const policyCreated = await fetch(`${demo.url}/api/v1/leave-policies`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `policy-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ name: `Annual ${startedAt}`, type: "ANNUAL", annualDays: 25 }) });
+  assert.equal(policyCreated.status, 201);
+  const policy = await policyCreated.json() as { id: string };
+  const balanceCreated = await fetch(`${demo.url}/api/v1/leave-balances`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `balance-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, policyId: policy.id, year: 2026, allocatedDays: 25 }) });
+  assert.equal(balanceCreated.status, 201);
+  const balance = await balanceCreated.json() as { id: string };
+  const balanceUpdated = await fetch(`${demo.url}/api/v1/leave-balances/${balance.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ usedDays: 5 }) });
+  assert.equal(balanceUpdated.status, 200);
+  assert.equal((await balanceUpdated.json() as { usedDays: number }).usedDays, 5);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);

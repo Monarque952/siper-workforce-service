@@ -20,6 +20,7 @@ import {
 import { createDocument, deleteDocument, document, documentInput, documentPage, documentPatch, documents, updateDocument } from "./documents.js";
 import { cases as offboardingCases, createCase as createOffboardingCase, createTask as createOffboardingTask, deleteCase as deleteOffboardingCase, deleteTask as deleteOffboardingTask, offboardingCase, offboardingCaseInput, offboardingCasePage, offboardingCasePatch, offboardingTaskInput, offboardingTaskPage, offboardingTaskPatch, task as offboardingTask, tasks as offboardingTasks, updateCase as updateOffboardingCase, updateTask as updateOffboardingTask } from "./offboarding.js";
 import { createTimeEntry, deleteTimeEntry, timeEntries, timeEntry, timeEntryInput, timeEntryPage, timeEntryPatch, updateTimeEntry } from "./time.js";
+import { balance, balanceInput, balancePage, balancePatch, balances, createBalance, createPolicy, deletePolicy, policies, policy, policyInput, policyPage, policyPatch, updateBalance, updatePolicy } from "./leave_admin.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -76,7 +77,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "leave-policies", "leave-balances", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -278,6 +279,15 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/time-entries/:id", request => scoped(request, "hr:time:read", (tx, access) => timeEntry(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/time-entries/:id", request => scoped(request, "hr:time:write", (tx, access) => updateTimeEntry(tx, access, id.parse(request.params.id), timeEntryPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/time-entries/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteTimeEntry(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/leave-policies", request => scoped(request, "hr:leave:read", (tx, access) => policies(tx, access, policyPage.parse(request.query))));
+  app.post("/api/v1/leave-policies", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createPolicy(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), policyInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/leave-policies/:id", request => scoped(request, "hr:leave:read", (tx, access) => policy(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/leave-policies/:id", request => scoped(request, "hr:leave:write", (tx, access) => updatePolicy(tx, access, id.parse(request.params.id), policyPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/leave-policies/:id", request => scoped(request, "hr:leave:write", (tx, access) => deletePolicy(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/leave-balances", request => scoped(request, "hr:leave:read", (tx, access) => balances(tx, access, balancePage.parse(request.query))));
+  app.post("/api/v1/leave-balances", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createBalance(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), balanceInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/leave-balances/:id", request => scoped(request, "hr:leave:read", (tx, access) => balance(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/leave-balances/:id", request => scoped(request, "hr:leave:write", (tx, access) => updateBalance(tx, access, id.parse(request.params.id), balancePatch.parse(request.body))));
   return app;
 }
 
