@@ -66,7 +66,7 @@ npm run db:deploy
 npm run dev
 ```
 
-The default address is `http://127.0.0.1:3000`. Only `GET /health` and `GET /api/v1` are public. The persistent server requires an explicitly configured verifier and provisioned SIPER memberships for business requests. See [authorization](docs/AUTHENTICATION.md). Use synthetic data until integration is qualified.
+The default address is `http://127.0.0.1:3000`. `GET /health`, `GET /health/ready` and `GET /api/v1` are public. The persistent server requires an explicitly configured verifier and provisioned SIPER memberships for business requests. See [authorization](docs/AUTHENTICATION.md). Use synthetic data until integration is qualified.
 
 `npm run lint` checks TypeScript for the server and demo. `npm run build` compiles the server into `dist/`. Run `npm run db:generate` after schema changes with the API stopped to release the Prisma engine on Windows. Migrations run separately from server startup.
 

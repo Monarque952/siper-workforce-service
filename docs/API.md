@@ -1,6 +1,6 @@
 # SIPER Workforce API v1
 
-The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints. The public process heartbeat is `GET /health`. The public resource index is `GET /api/v1`.
+The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints. The public process heartbeat is `GET /health`; deployment readiness (including a database probe) is `GET /health/ready`. The public resource index is `GET /api/v1`.
 
 ## Business operations
 

@@ -56,6 +56,9 @@ try {
   const demo = await sessionFile();
   const health = await fetch(`${demo.url}/health`);
   assert.equal(health.status, 200);
+  const readiness = await fetch(`${demo.url}/health/ready`);
+  assert.equal(readiness.status, 200);
+  assert.equal((await readiness.json() as { status: string }).status, "ok");
   const index = await fetch(`${demo.url}/api/v1`);
   assert.equal(index.status, 200);
   const indexBody = await index.json() as { resources: string[] };

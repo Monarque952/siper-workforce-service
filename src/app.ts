@@ -41,6 +41,14 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
 
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
+  app.get("/health/ready", async (_request, reply) => {
+    try {
+      await db.$queryRaw(Prisma.sql`SELECT 1`);
+      return { service: "siper-workforce-service", status: "ok" };
+    } catch {
+      return reply.code(503).send({ service: "siper-workforce-service", status: "not_ready" });
+    }
+  });
   app.get("/api/v1", async () => ({
     name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "reports"]
   }));

@@ -32,6 +32,34 @@ paths:
                   status: { const: ok }
                   version: { type: string }
         '404': { $ref: '#/components/responses/NotFound' }
+  /health/ready:
+    get:
+      security: []
+      operationId: readiness
+      summary: Check service readiness
+      description: Public readiness probe. Returns 503 when SIPER cannot execute a database health query.
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, status]
+                properties:
+                  service: { type: string, example: siper-workforce-service }
+                  status: { type: string, enum: [ok] }
+        '503':
+          description: Database dependency is unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, status]
+                properties:
+                  service: { type: string, example: siper-workforce-service }
+                  status: { type: string, enum: [not_ready] }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1:
     get:
       security: []
