@@ -92,6 +92,29 @@ try {
   assert.equal(contractUpdated.status, 200);
   assert.equal((await contractUpdated.json() as { status: string }).status, "TERMINATED");
 
+  const attendancePayload = { employeeId: visibleBody.items[0]!.id, date: "2026-02-01", status: "PRESENT", checkIn: "2026-02-01T08:00:00.000Z", checkOut: "2026-02-01T16:00:00.000Z" };
+  const attendanceKey = `attendance-${startedAt}`;
+  const attendanceHeaders = headers(demo.operator, demo.organizationId, attendanceKey);
+  const attendanceCreated = await fetch(`${demo.url}/api/v1/attendance`, {
+    method: "POST", headers: { ...attendanceHeaders, "Content-Type": "application/json" }, body: JSON.stringify(attendancePayload)
+  });
+  assert.equal(attendanceCreated.status, 201);
+  const attendance = await attendanceCreated.json() as { id: string };
+  const attendanceReplay = await fetch(`${demo.url}/api/v1/attendance`, {
+    method: "POST", headers: { ...attendanceHeaders, "Content-Type": "application/json" }, body: JSON.stringify(attendancePayload)
+  });
+  assert.equal(attendanceReplay.status, 201);
+  assert.deepEqual(await attendanceReplay.json(), attendance);
+  const attendanceList = await fetch(`${demo.url}/api/v1/attendance?dateFrom=2026-02-01&dateTo=2026-02-01`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(attendanceList.status, 200);
+  const attendanceItems = await attendanceList.json() as { items: Array<{ id: string; date: string; status: string }> };
+  assert.equal(attendanceItems.items.find(item => item.id === attendance.id)?.date, "2026-02-01");
+  const attendanceUpdated = await fetch(`${demo.url}/api/v1/attendance/${attendance.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "LATE" })
+  });
+  assert.equal(attendanceUpdated.status, 200);
+  assert.equal((await attendanceUpdated.json() as { status: string }).status, "LATE");
+
   const deniedWrite = await fetch(`${demo.url}/api/v1/employees`, {
     method: "POST", headers: { ...reader, "Content-Type": "application/json", "Idempotency-Key": "reader-create" },
     body: JSON.stringify({ employeeNumber: "CI-DENIED", firstName: "CI", lastName: "Denied", establishmentId: demo.north })

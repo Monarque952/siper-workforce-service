@@ -65,6 +65,27 @@ export const contractPatch = z.object({
   endDate: day.nullable().optional(), status: contractStatus.optional()
 }).strict();
 export const contractPage = page.extend({ employeeId: id.optional(), status: contractStatus.optional() });
+const attendanceStatus = z.enum(["PRESENT", "ABSENT", "LATE", "EXCUSED"]);
+const timestamp = z.string().refine(value => !Number.isNaN(Date.parse(value)), "Invalid timestamp");
+export const attendanceInput = z.object({
+  employeeId: id, date: day, checkIn: timestamp.optional(), checkOut: timestamp.optional(),
+  status: attendanceStatus, note: z.string().trim().max(500).optional()
+}).strict().superRefine((value, context) => {
+  if (value.checkIn && value.checkOut && Date.parse(value.checkOut) < Date.parse(value.checkIn)) {
+    context.addIssue({ code: "custom", path: ["checkOut"], message: "Check-out must be on or after check-in" });
+  }
+});
+export const attendancePatch = z.object({
+  checkIn: timestamp.nullable().optional(), checkOut: timestamp.nullable().optional(),
+  status: attendanceStatus.optional(), note: z.string().trim().max(500).nullable().optional()
+}).strict();
+export const attendancePage = page.extend({
+  employeeId: id.optional(), dateFrom: day.optional(), dateTo: day.optional(), status: attendanceStatus.optional()
+}).superRefine((value, context) => {
+  if (value.dateFrom && value.dateTo && value.dateTo < value.dateFrom) {
+    context.addIssue({ code: "custom", path: ["dateTo"], message: "dateTo must be on or after dateFrom" });
+  }
+});
 
 export async function authorize(db: Db, principal: Principal, organizationId: string, permission: string) {
   const membership = await db.membership.findFirst({
@@ -333,4 +354,57 @@ export async function updateContract(db: Db, access: Access, contractId: string,
     select: contractSelect
   });
   return contractResult(row);
+}
+
+const attendanceSelect = {
+  id: true, employeeId: true, date: true, checkIn: true, checkOut: true, status: true, note: true,
+  employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
+} as const;
+
+function attendanceResult(row: { id: string; employeeId: string; date: Date; checkIn: Date | null; checkOut: Date | null; status: string; note: string | null; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+  return {
+    id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
+    firstName: row.employee.firstName, lastName: row.employee.lastName, establishmentId: row.employee.establishmentId,
+    date: row.date.toISOString().slice(0, 10), checkIn: row.checkIn?.toISOString() ?? null,
+    checkOut: row.checkOut?.toISOString() ?? null, status: row.status, note: row.note
+  };
+}
+
+export async function attendances(db: Db, access: Access, query: z.infer<typeof attendancePage>) {
+  const { where, ...options } = paging(query);
+  const rows = await db.attendance.findMany({
+    ...options, select: attendanceSelect,
+    where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, status: query.status,
+      date: { gte: query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined,
+        lte: query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined }, employee: employeeScope(access) }
+  });
+  return result(rows.map(attendanceResult), query.limit);
+}
+
+export function createAttendance(db: Db, access: Access, key: string, input: z.infer<typeof attendanceInput>) {
+  return createOnce(db, access, "attendance", key, input, async resourceId => {
+    const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
+    if (!target) throw new ApiError(422, "invalid_reference");
+    await db.attendance.create({
+      data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
+        date: new Date(`${input.date}T00:00:00.000Z`), checkIn: input.checkIn ? new Date(input.checkIn) : undefined,
+        checkOut: input.checkOut ? new Date(input.checkOut) : undefined, status: input.status, note: input.note }, select: { id: true }
+    });
+  });
+}
+
+export async function updateAttendance(db: Db, access: Access, attendanceId: string,
+  input: z.infer<typeof attendancePatch>) {
+  const current = await db.attendance.findFirst({ where: { id: attendanceId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { checkIn: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  const nextCheckIn = input.checkIn === undefined ? current.checkIn : input.checkIn ? new Date(input.checkIn) : null;
+  const nextCheckOut = input.checkOut === undefined ? undefined : input.checkOut ? new Date(input.checkOut) : null;
+  if (nextCheckIn && nextCheckOut && nextCheckOut < nextCheckIn) throw new ApiError(400, "invalid_request");
+  const row = await db.attendance.update({
+    where: { id: attendanceId },
+    data: { checkIn: input.checkIn === undefined ? undefined : nextCheckIn,
+      checkOut: input.checkOut === undefined ? undefined : nextCheckOut, status: input.status,
+      note: input.note === undefined ? undefined : input.note }, select: attendanceSelect
+  });
+  return attendanceResult(row);
 }

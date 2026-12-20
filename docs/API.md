@@ -17,12 +17,15 @@ Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on ever
 | /memberships/{id} | — | Update or revoke a membership |
 | /contracts | Visible employment contracts | Create a contract |
 | /contracts/{id} | — | Update status or end date |
+| /attendance | Visible attendance records | Create an attendance record |
+| /attendance/{id} | — | Correct an attendance record |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
 - Employee operations require `hr:employees:read` or `hr:employees:write` respectively. New employees require an establishment within the caller's scope. Department and position are optional and must belong to the same organization. Only members with organization-wide access can see unassigned records.
 - Directory results contain ID, employee number, first and last names, employment status and assignment IDs. Membership links, contacts, birth dates, contracts and dependents are excluded.
 - Membership administration requires `hr:admin` and organization-wide establishment access. It manages the SIPER-owned organization grant using the exact issuer and subject pair. A membership can belong to an operator without an employee record. Setting `active=false` revokes SIPER access while retaining the global identity and employee record.
 - Contract reads require `hr:contracts:read`. Creation and updates require `hr:contracts:write` and access to the employee's establishment. Dates use `YYYY-MM-DD`, the end date cannot precede the start date, and directory fields are included without exposing contact or dependent data. Contract creation is idempotent.
+- Attendance reads require `hr:attendance:read`. Creation and corrections require `hr:attendance:write` and access to the employee's establishment. A record has one calendar day per employee, optional check-in and check-out timestamps, a status and a note. Check-out cannot precede check-in. Attendance creation is idempotent.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

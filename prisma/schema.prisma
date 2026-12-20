@@ -166,6 +166,8 @@ model Attendance {
   status         AttendanceStatus
   note           String?
   organizationId String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
   employee       Employee         @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([employeeId, date])

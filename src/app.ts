@@ -5,10 +5,11 @@ import { ZodError } from "zod";
 import type { Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import {
-  authorize, catalog, contracts, createCatalogEntry, createContract, createEmployee, createMembership,
-  employee, employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
-  membershipInput, membershipPatch, memberships, namedRecord, newEmployee, page, type Access, updateContract,
-  updateMembership
+  attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
+  createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
+  employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
+  membershipInput, membershipPatch, memberships, namedRecord, newEmployee, page, type Access,
+  updateAttendance, updateContract, updateMembership
 } from "./workforce.js";
 
 export function buildApp(db: PrismaClient, authenticate: Authenticate) {
@@ -35,7 +36,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts"]
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -92,6 +93,17 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
     scoped(request, "hr:contracts:write", (tx, access) =>
       updateContract(tx, access, id.parse(request.params.id), contractPatch.parse(request.body))));
+  app.get("/api/v1/attendance", request => scoped(request, "hr:attendance:read",
+    (tx, access) => attendances(tx, access, attendancePage.parse(request.query))));
+  app.post("/api/v1/attendance", async (request, reply) => {
+    const created = await scoped(request, "hr:attendance:write", (tx, access) =>
+      createAttendance(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        attendanceInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/attendance/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
+    scoped(request, "hr:attendance:write", (tx, access) =>
+      updateAttendance(tx, access, id.parse(request.params.id), attendancePatch.parse(request.body))));
   return app;
 }
 

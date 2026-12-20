@@ -335,6 +335,94 @@ paths:
         '422': { $ref: '#/components/responses/InvalidReference' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/attendance:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listAttendance
+      summary: List visible attendance records
+      description: Requires hr:attendance:read. Results are filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: dateFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+      responses:
+        '200':
+          description: Attendance page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendancePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createAttendance
+      summary: Create an attendance record
+      description: Requires hr:attendance:write and access to the employee's establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attendance/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      operationId: updateAttendance
+      summary: Correct an attendance record
+      description: Requires hr:attendance:write and access to the employee's establishment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendancePatch' }
+      responses:
+        '200':
+          description: Updated attendance record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -610,6 +698,48 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Contract' }
+    AttendanceInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, date, status]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        date: { type: string, format: date }
+        checkIn: { type: string, format: date-time }
+        checkOut: { type: string, format: date-time }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: string, maxLength: 500 }
+    AttendancePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        checkIn: { type: [string, 'null'], format: date-time }
+        checkOut: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: [string, 'null'], maxLength: 500 }
+    Attendance:
+      type: object
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, date, checkIn, checkOut, status, note]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        date: { type: string, format: date }
+        checkIn: { type: [string, 'null'], format: date-time }
+        checkOut: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: [string, 'null'], maxLength: 500 }
+    AttendancePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Attendance' }
     Employee:
       type: object
       additionalProperties: false
