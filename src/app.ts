@@ -24,6 +24,7 @@ import { balance, balanceInput, balancePage, balancePatch, balances, createBalan
 import { calendar, calendarInput, calendarPage, calendarPatch, calendars, createCalendar, createHoliday, deleteCalendar, deleteHoliday, holiday, holidayInput, holidayPage, holidayPatch, holidays, updateCalendar, updateHoliday } from "./calendar.js";
 import { assignment, assignmentInput, assignmentPage, assignmentPatch, assignments, createAssignment, createSchedule, createScheduleDay, deleteAssignment, deleteSchedule, deleteScheduleDay, schedule, scheduleDay, scheduleDayInput, scheduleDayPatch, scheduleDays, scheduleInput, schedulePage, schedulePatch, schedules, updateAssignment, updateSchedule, updateScheduleDay } from "./schedules.js";
 import { createOvertimeRule, deleteOvertimeRule, overtimeRule, overtimeRuleInput, overtimeRulePage, overtimeRulePatch, overtimeRules, timeSummary, timeSummaryQuery, updateOvertimeRule } from "./overtime.js";
+import { createTeleworkDeclaration, createTeleworkPolicy, deleteTeleworkDeclaration, deleteTeleworkPolicy, teleworkDeclaration, teleworkDeclarationInput, teleworkDeclarationPage, teleworkDeclarations, teleworkPolicies, teleworkPolicy, teleworkPolicyInput, teleworkPolicyPage, teleworkPolicyPatch, teleworkDeclarationPatch, updateTeleworkDeclaration, updateTeleworkPolicy } from "./telework.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -80,7 +81,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "holiday-calendars", "work-schedules", "work-schedule-assignments", "overtime-rules", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "holiday-calendars", "work-schedules", "work-schedule-assignments", "overtime-rules", "telework-policies", "telework-declarations", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -322,6 +323,16 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:write", (tx, access) => updateOvertimeRule(tx, access, id.parse(request.params.id), overtimeRulePatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteOvertimeRule(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/time-summaries", request => scoped(request, "hr:time:read", (tx, access) => timeSummary(tx, access, timeSummaryQuery.parse(request.query))));
+  app.get("/api/v1/telework-policies", request => scoped(request, "hr:time:read", (tx, access) => teleworkPolicies(tx, access, teleworkPolicyPage.parse(request.query))));
+  app.post("/api/v1/telework-policies", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createTeleworkPolicy(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), teleworkPolicyInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/telework-policies/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/telework-policies/:id", request => scoped(request, "hr:time:read", (tx, access) => teleworkPolicy(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/telework-policies/:id", request => scoped(request, "hr:time:write", (tx, access) => updateTeleworkPolicy(tx, access, id.parse(request.params.id), teleworkPolicyPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/telework-policies/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteTeleworkPolicy(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/telework-declarations", request => scoped(request, "hr:time:read", (tx, access) => teleworkDeclarations(tx, access, teleworkDeclarationPage.parse(request.query))));
+  app.post("/api/v1/telework-declarations", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createTeleworkDeclaration(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), teleworkDeclarationInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/telework-declarations/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/telework-declarations/:id", request => scoped(request, "hr:time:read", (tx, access) => teleworkDeclaration(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/telework-declarations/:id", request => scoped(request, "hr:time:write", (tx, access) => updateTeleworkDeclaration(tx, access, id.parse(request.params.id), teleworkDeclarationPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/telework-declarations/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteTeleworkDeclaration(tx, access, id.parse(request.params.id))));
   return app;
 }
 

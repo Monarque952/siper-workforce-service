@@ -354,6 +354,53 @@ try {
   assert.equal(timeSummaryBody.overtimeMinutes, 120);
   assert.equal((await fetch(`${demo.url}/api/v1/overtime-rules/${overtimeRule.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
 
+  const teleworkPolicyCreated = await fetch(`${demo.url}/api/v1/telework-policies`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `telework-policy-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `Hybrid ${startedAt}`, maxDaysPerWeek: 2, requireApproval: true, homeAllowed: true })
+  });
+  assert.equal(teleworkPolicyCreated.status, 201);
+  const teleworkPolicy = await teleworkPolicyCreated.json() as { id: string };
+  const teleworkPolicyUpdated = await fetch(`${demo.url}/api/v1/telework-policies/${teleworkPolicy.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ coworkingAllowed: true })
+  });
+  assert.equal(teleworkPolicyUpdated.status, 200);
+  const teleworkPolicyDetail = await fetch(`${demo.url}/api/v1/telework-policies/${teleworkPolicy.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(teleworkPolicyDetail.status, 200);
+  assert.equal((await teleworkPolicyDetail.json() as { coworkingAllowed: boolean }).coworkingAllowed, true);
+  const undeclaredTelework = await fetch(`${demo.url}/api/v1/time-entries`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `time-telework-denied-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-03", startAt: "2026-06-03T08:00:00.000Z", endAt: "2026-06-03T16:00:00.000Z", kind: "TELEWORK" })
+  });
+  assert.equal(undeclaredTelework.status, 409);
+  const teleworkDeclarationCreated = await fetch(`${demo.url}/api/v1/telework-declarations`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `telework-declaration-1-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-03", location: "HOME" })
+  });
+  assert.equal(teleworkDeclarationCreated.status, 201);
+  const teleworkDeclaration = await teleworkDeclarationCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${teleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${teleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
+  const teleworkTimeCreated = await fetch(`${demo.url}/api/v1/time-entries`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `time-telework-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-03", startAt: "2026-06-03T08:00:00.000Z", endAt: "2026-06-03T16:00:00.000Z", kind: "TELEWORK" })
+  });
+  assert.equal(teleworkTimeCreated.status, 201);
+  const teleworkTime = await teleworkTimeCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/time-entries/${teleworkTime.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/time-entries/${teleworkTime.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
+  const secondTeleworkDeclarationCreated = await fetch(`${demo.url}/api/v1/telework-declarations`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `telework-declaration-2-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-04", location: "COWORKING" })
+  });
+  assert.equal(secondTeleworkDeclarationCreated.status, 201);
+  const secondTeleworkDeclaration = await secondTeleworkDeclarationCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${secondTeleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${secondTeleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
+  const thirdTeleworkDeclarationCreated = await fetch(`${demo.url}/api/v1/telework-declarations`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `telework-declaration-3-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-05", location: "HOME" })
+  });
+  assert.equal(thirdTeleworkDeclarationCreated.status, 201);
+  const thirdTeleworkDeclaration = await thirdTeleworkDeclarationCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${thirdTeleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-declarations/${thirdTeleworkDeclaration.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 409);
+  assert.equal((await fetch(`${demo.url}/api/v1/telework-policies/${teleworkPolicy.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
+
   const policyCreated = await fetch(`${demo.url}/api/v1/leave-policies`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `policy-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ name: `Annual ${startedAt}`, type: "ANNUAL", annualDays: 25 }) });
   assert.equal(policyCreated.status, 201);
   const policy = await policyCreated.json() as { id: string };

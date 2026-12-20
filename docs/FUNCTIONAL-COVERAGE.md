@@ -21,6 +21,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Holiday calendars | Organization calendars with timezone, active state and dated/recurring holidays; optional leave-day exclusion | Complete for calendar core v1 and leave integration |
 | Work schedules | Weekly schedule intervals, timezone, employee assignments, effective date ranges and overlap prevention | Complete for schedule core v1; shifts, rotation and overtime rules pending |
 | Overtime | Threshold rules, multipliers, approved-time summary and daily/weekly excess calculation | Complete for calculation core v1; payroll valuation and collective-agreement variants pending |
+| Telework | Location policies, dated declarations, approval workflow, weekly limits and time-entry guard | Complete for telework policy/declaration core v1; geofencing and location evidence pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
 
@@ -28,9 +29,9 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 - DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Deactivated establishments are removed from effective grants. Repeating a deletion returns a conflict instead of silently mutating history.
 - Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
-- Payroll, performance, training, rotating shifts, accrual automation, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents/offboarding/time core yet. They are extension modules, not silently missing CRUD operations.
+- Payroll, performance, training, rotating shifts, accrual automation, geofencing, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents/offboarding/time core yet. They are extension modules, not silently missing CRUD operations.
 - Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.
 
 ## Verification
 
-The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, lifecycle deletion, leave overlap filtering, holiday-aware consumption, schedule assignment overlap prevention, overtime summary calculation and invalid transition denial. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.
+The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, lifecycle deletion, leave overlap filtering, holiday-aware consumption, schedule assignment overlap prevention, overtime summary calculation, telework approval/limit enforcement and invalid transition denial. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.
