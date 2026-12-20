@@ -11,7 +11,7 @@ import {
   leaveInput, leavePage, leavePatch, leaveRequests, createLeaveRequest, dependentInput, dependentPage,
   dependentPatch, dependents, createDependent, membershipInput, membershipPatch, memberships,
   namedRecord, newEmployee, page, type Access, updateAttendance, updateContract, updateDependent,
-  updateLeaveRequest, updateMembership
+  updateLeaveRequest, updateMembership, workforceSummary
 } from "./workforce.js";
 
 export function buildApp(db: PrismaClient, authenticate: Authenticate) {
@@ -38,7 +38,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents"]
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -128,6 +128,8 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
     scoped(request, "hr:dependents:write", (tx, access) =>
       updateDependent(tx, access, id.parse(request.params.id), dependentPatch.parse(request.body))));
+  app.get("/api/v1/reports/workforce-summary", request => scoped(request, "hr:reports:read",
+    (tx, access) => workforceSummary(tx, access)));
   return app;
 }
 

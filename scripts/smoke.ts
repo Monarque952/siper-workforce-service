@@ -155,6 +155,14 @@ try {
   assert.equal(dependentUpdated.status, 200);
   assert.equal((await dependentUpdated.json() as { isEligible: boolean }).isEligible, false);
 
+  const summaryResponse = await fetch(`${demo.url}/api/v1/reports/workforce-summary`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(summaryResponse.status, 200);
+  const summary = await summaryResponse.json() as { employeeCount: number; activeContracts: number; pendingLeaveRequests: number; eligibleDependents: number };
+  assert.ok(summary.employeeCount >= 1);
+  assert.ok(summary.activeContracts >= 0);
+  assert.ok(summary.pendingLeaveRequests >= 0);
+  assert.ok(summary.eligibleDependents >= 0);
+
   const deniedWrite = await fetch(`${demo.url}/api/v1/employees`, {
     method: "POST", headers: { ...reader, "Content-Type": "application/json", "Idempotency-Key": "reader-create" },
     body: JSON.stringify({ employeeNumber: "CI-DENIED", firstName: "CI", lastName: "Denied", establishmentId: demo.north })

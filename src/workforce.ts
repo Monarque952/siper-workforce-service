@@ -537,3 +537,19 @@ export async function updateDependent(db: Db, access: Access, dependentId: strin
   });
   return dependentResult(row);
 }
+
+export async function workforceSummary(db: Db, access: Access) {
+  const employeeWhere = { organizationId: access.organizationId, establishmentId: scopedEstablishments(access) };
+  const [byStatus, activeContracts, pendingLeave, eligibleDependents] = await Promise.all([
+    db.employee.groupBy({ by: ["status"], where: employeeWhere, _count: { _all: true } }),
+    db.contract.count({ where: { organizationId: access.organizationId, status: "ACTIVE", employee: employeeWhere } }),
+    db.leaveRequest.count({ where: { organizationId: access.organizationId, status: "PENDING", employee: employeeWhere } }),
+    db.dependent.count({ where: { organizationId: access.organizationId, isEligible: true, employee: employeeWhere } })
+  ]);
+  const employeesByStatus = Object.fromEntries(byStatus.map(row => [row.status, row._count._all]));
+  return {
+    organizationId: access.organizationId,
+    employeeCount: Object.values(employeesByStatus).reduce((total, count) => total + count, 0),
+    employeesByStatus, activeContracts, pendingLeaveRequests: pendingLeave, eligibleDependents
+  };
+}

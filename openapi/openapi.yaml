@@ -591,6 +591,24 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/reports/workforce-summary:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: getWorkforceSummary
+      summary: Read the workforce summary
+      description: Requires hr:reports:read. Counts are filtered by the caller's establishment scope and contain no dependent details.
+      responses:
+        '200':
+          description: Scoped workforce summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkforceSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -991,6 +1009,18 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Dependent' }
+    WorkforceSummary:
+      type: object
+      required: [organizationId, employeeCount, employeesByStatus, activeContracts, pendingLeaveRequests, eligibleDependents]
+      properties:
+        organizationId: { $ref: '#/components/schemas/Id' }
+        employeeCount: { type: integer, minimum: 0 }
+        employeesByStatus:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+        activeContracts: { type: integer, minimum: 0 }
+        pendingLeaveRequests: { type: integer, minimum: 0 }
+        eligibleDependents: { type: integer, minimum: 0 }
     Employee:
       type: object
       additionalProperties: false

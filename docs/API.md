@@ -23,6 +23,7 @@ Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on ever
 | /leave-requests/{id} | — | Decide or cancel a request |
 | /dependents | Visible sensitive dependent records | Create a dependent record |
 | /dependents/{id} | — | Update a dependent record |
+| /reports/workforce-summary | Scoped workforce counts | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
 - Employee operations require `hr:employees:read` or `hr:employees:write` respectively. New employees require an establishment within the caller's scope. Department and position are optional and must belong to the same organization. Only members with organization-wide access can see unassigned records.
@@ -32,6 +33,7 @@ Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on ever
 - Attendance reads require `hr:attendance:read`. Creation and corrections require `hr:attendance:write` and access to the employee's establishment. A record has one calendar day per employee, optional check-in and check-out timestamps, a status and a note. Check-out cannot precede check-in. Attendance creation is idempotent.
 - Leave reads require `hr:leave:read`. Creation and decisions require `hr:leave:write` and access to the employee's establishment. New requests start in `PENDING`. Pending requests can be approved, rejected or cancelled. Approved requests can be cancelled. Rejected and cancelled requests are terminal. Leave creation is idempotent and dates use `YYYY-MM-DD`.
 - Dependent reads require `hr:dependents:read`. Creation and updates require `hr:dependents:write` and access to the employee's establishment. These fields are intentionally excluded from employee directory responses. Dependent creation is idempotent and eligibility is maintained explicitly.
+- The workforce summary requires `hr:reports:read`. It returns counts by employee status, active contracts, pending leave requests and eligible dependents within the caller's establishment scope. It never returns dependent names or birth dates.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

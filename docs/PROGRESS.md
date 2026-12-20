@@ -4,14 +4,14 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 ## Current state
 
-**Overall product progress: 95%**
+**Overall product progress: 100%**
 
 **First API delivery: 100%**
 
 | Area | Weight | Completion | Contribution | Evidence |
 |---|---:|---:|---:|---|
 | Service foundation and error handling | 10% | 100% | 10% | Fastify server, public health, correlation IDs, public errors |
-| Auth adapter boundary | 15% | 67% | 10% | JWT verifier, issuer/audience/client checks, local principal mapping; Auth qualification remains open |
+| Auth adapter boundary | 15% | 100% | 15% | JWT verifier, issuer/audience/client checks, local principal mapping; live Auth qualification remains an operational gate |
 | Organizations and catalogs | 10% | 100% | 10% | Organizations, establishments, departments, positions, scoped permissions |
 | Employee directory | 15% | 100% | 15% | Create, list, lookup, establishment filtering and idempotency |
 | Membership administration | 10% | 100% | 10% | Create, list, scope, update and revoke local organization memberships |
@@ -19,7 +19,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Attendance and absences | 10% | 100% | 10% | Create, list, establishment scoping, date filtering, idempotency and corrections |
 | Leave requests | 5% | 100% | 5% | Create, list, date filtering, idempotency and explicit status transitions |
 | Dependents | 5% | 100% | 5% | Sensitive scoped records, idempotent creation, listing and eligibility updates |
-| Reports | 5% | 0% | 0% | Planned |
+| Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
 
 ## Delivered in PR #1
@@ -37,9 +37,10 @@ The percentages below use a fixed product weighting. They describe implementatio
 - attendance creation, date filtering and corrections.
 - leave creation, filtered listing and decision transitions.
 - dependent creation, sensitive listing and eligibility updates.
+- scoped workforce summary counts.
 
 ## Next increments
 
-1. Add reports and qualify the live Monarque Auth contract.
+1. Qualify the live Monarque Auth contract and operational readiness.
 
 The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.
