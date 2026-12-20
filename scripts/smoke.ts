@@ -337,6 +337,38 @@ try {
   assert.equal(balanceUpdated.status, 200);
   assert.equal((await balanceUpdated.json() as { usedDays: number }).usedDays, 5);
 
+  const calendarCreated = await fetch(`${demo.url}/api/v1/holiday-calendars`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `calendar-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `France ${startedAt}`, timezone: "Europe/Paris" })
+  });
+  assert.equal(calendarCreated.status, 201);
+  const calendar = await calendarCreated.json() as { id: string };
+  const holidayCreated = await fetch(`${demo.url}/api/v1/holiday-calendars/${calendar.id}/holidays`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `holiday-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ date: "2026-03-10", name: "Synthetic public holiday" })
+  });
+  assert.equal(holidayCreated.status, 201);
+  const holiday = await holidayCreated.json() as { id: string };
+  const holidayDetail = await fetch(`${demo.url}/api/v1/holidays/${holiday.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(holidayDetail.status, 200);
+  const holidayList = await fetch(`${demo.url}/api/v1/holiday-calendars/${calendar.id}/holidays`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(holidayList.status, 200);
+  assert.equal((await holidayList.json() as { items: Array<{ id: string }> }).items.some(item => item.id === holiday.id), true);
+  const calendarLeave = await fetch(`${demo.url}/api/v1/leave-requests`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `calendar-leave-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, type: "ANNUAL", startDate: "2026-03-10", endDate: "2026-03-11", holidayCalendarId: calendar.id, reason: "Calendar-aware leave" })
+  });
+  assert.equal(calendarLeave.status, 201);
+  const calendarLeaveBody = await calendarLeave.json() as { id: string };
+  const calendarLeaveDetail = await fetch(`${demo.url}/api/v1/leave-requests/${calendarLeaveBody.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(calendarLeaveDetail.status, 200);
+  assert.equal((await calendarLeaveDetail.json() as { holidayCalendarId: string | null }).holidayCalendarId, calendar.id);
+  const calendarLeaveApproved = await fetch(`${demo.url}/api/v1/leave-requests/${calendarLeaveBody.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" })
+  });
+  assert.equal(calendarLeaveApproved.status, 200);
+  assert.equal((await calendarLeaveApproved.json() as { status: string }).status, "APPROVED");
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);
