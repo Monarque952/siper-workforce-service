@@ -1,0 +1,55 @@
+# SIPER progress
+
+The percentages below use a fixed product weighting. They describe implementation progress, not production readiness. Real Monarque Auth use, real HR data and production deployment remain separate gates. The original workforce baseline remains separate from the expanded SIRH roadmap in [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
+
+## Current state
+
+**Overall product progress: 100%**
+
+**First API delivery: 100%**
+
+**Expanded SIRH roadmap: Phase 0 in progress**
+
+| Area | Weight | Completion | Contribution | Evidence |
+|---|---:|---:|---:|---|
+| Service foundation and error handling | 10% | 100% | 10% | Fastify server, public health, correlation IDs, public errors |
+| Auth adapter boundary | 15% | 100% | 15% | JWT verifier, issuer/audience/client checks, local principal mapping; live Auth qualification remains an operational gate |
+| Organizations and catalogs | 10% | 100% | 10% | Selected organization read/rename plus establishment, department and position lifecycle |
+| Employee directory | 15% | 100% | 15% | Create, list, detail, scoped updates, profile fields, status lifecycle and idempotency |
+| Membership administration | 10% | 100% | 10% | Create, list, scope, update and revoke local organization memberships |
+| Contracts | 10% | 100% | 10% | Create, list, scoped access, date validation, idempotency and status updates |
+| Attendance and absences | 10% | 100% | 10% | Create, list, establishment scoping, date filtering, idempotency and corrections |
+| Leave requests | 5% | 100% | 5% | Create, list, date filtering, idempotency and explicit status transitions |
+| Dependents | 5% | 100% | 5% | Sensitive scoped records, idempotent creation, listing and eligibility updates |
+| Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
+| CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
+
+## Delivered in PR #1
+
+- organization-scoped Prisma schema and initial migration;
+- external identities separated from optional employee association;
+- human and service token profiles with `siper-api` audience checks;
+- local membership, permission and establishment authorization;
+- bounded directory pagination and idempotent writes;
+- synthetic PGlite demo with operator, reader and service fixtures;
+- GitHub Actions validation on push and pull request;
+- tag-triggered release artifact packaging.
+- organization membership administration with local revocation.
+- contract creation, listing and lifecycle status updates.
+- attendance creation, date filtering and corrections.
+- leave creation, filtered listing and decision transitions.
+- dependent creation, sensitive listing and eligibility updates.
+- scoped workforce summary counts.
+- organization and catalog detail/update/deactivation operations.
+- employee profile, assignment and status updates.
+- individual detail reads and lifecycle deletion for memberships, contracts, attendance, leave and dependents.
+
+## Next increments
+
+1. Begin Phase 0 platform foundations from [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
+2. Qualify the live Monarque Auth contract and operational readiness in parallel.
+3. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
+
+The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.
+
+The first Phase 0 increment is now delivered locally: successful business mutations write an append-only `AuditEvent` and a transactional `OutboxEvent` in the same database transaction. Workflow, notification, document, asynchronous job and integration delivery remains to be implemented in subsequent increments.

@@ -1,0 +1,399 @@
+import { randomUUID } from "node:crypto";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import rateLimit from "@fastify/rate-limit";
+import Fastify, { type FastifyRequest } from "fastify";
+import { ZodError } from "zod";
+import type { Authenticate } from "./auth.js";
+import { ApiError } from "./errors.js";
+import { recordMutation } from "./platform.js";
+import {
+  application, applicationInput, applicationPage, applicationPatch, applications, candidate, candidateInput,
+  candidatePage, candidatePatch, candidates, createApplication, createCandidate, createRequisition,
+  deleteApplication, deleteCandidate, deleteRequisition, requisition, requisitionInput, requisitionPage,
+  requisitionPatch, requisitions, updateApplication, updateCandidate, updateRequisition
+} from "./recruiting.js";
+import {
+  cases, createCase, createTask, deleteCase, deleteTask, onboardingCase, onboardingCaseInput,
+  onboardingCasePage, onboardingCasePatch, onboardingTaskInput, onboardingTaskPage, onboardingTaskPatch,
+  task, tasks, updateCase, updateTask
+} from "./onboarding.js";
+import { createDocument, deleteDocument, document, documentInput, documentPage, documentPatch, documents, updateDocument } from "./documents.js";
+import { cases as offboardingCases, createCase as createOffboardingCase, createTask as createOffboardingTask, deleteCase as deleteOffboardingCase, deleteTask as deleteOffboardingTask, offboardingCase, offboardingCaseInput, offboardingCasePage, offboardingCasePatch, offboardingTaskInput, offboardingTaskPage, offboardingTaskPatch, task as offboardingTask, tasks as offboardingTasks, updateCase as updateOffboardingCase, updateTask as updateOffboardingTask } from "./offboarding.js";
+import { createTimeEntry, deleteTimeEntry, timeEntries, timeEntry, timeEntryInput, timeEntryPage, timeEntryPatch, updateTimeEntry } from "./time.js";
+import { balance, balanceInput, balancePage, balancePatch, balances, createBalance, createPolicy, deletePolicy, policies, policy, policyInput, policyPage, policyPatch, updateBalance, updatePolicy } from "./leave_admin.js";
+import { calendar, calendarInput, calendarPage, calendarPatch, calendars, createCalendar, createHoliday, deleteCalendar, deleteHoliday, holiday, holidayInput, holidayPage, holidayPatch, holidays, updateCalendar, updateHoliday } from "./calendar.js";
+import { assignment, assignmentInput, assignmentPage, assignmentPatch, assignments, createAssignment, createSchedule, createScheduleDay, deleteAssignment, deleteSchedule, deleteScheduleDay, schedule, scheduleDay, scheduleDayInput, scheduleDayPatch, scheduleDays, scheduleInput, schedulePage, schedulePatch, schedules, updateAssignment, updateSchedule, updateScheduleDay } from "./schedules.js";
+import { createOvertimeRule, deleteOvertimeRule, overtimeRule, overtimeRuleInput, overtimeRulePage, overtimeRulePatch, overtimeRules, timeSummary, timeSummaryQuery, updateOvertimeRule } from "./overtime.js";
+import { createTeleworkDeclaration, createTeleworkPolicy, deleteTeleworkDeclaration, deleteTeleworkPolicy, teleworkDeclaration, teleworkDeclarationInput, teleworkDeclarationPage, teleworkDeclarations, teleworkPolicies, teleworkPolicy, teleworkPolicyInput, teleworkPolicyPage, teleworkPolicyPatch, teleworkDeclarationPatch, updateTeleworkDeclaration, updateTeleworkPolicy } from "./telework.js";
+import { accrualRun, accrualRunInput, accrualRunPage, accrualRuns, createAccrualRun } from "./leave_accrual.js";
+import { createShift, createShiftAssignment, deleteShift, deleteShiftAssignment, shift, shiftAssignment, shiftAssignmentInput, shiftAssignmentPage, shiftAssignmentPatch, shiftAssignments, shiftInput, shiftPage, shiftPatch, shifts, updateShift, updateShiftAssignment } from "./shifts.js";
+import { createGoal, createReview, deleteGoal, deleteReview, goal, goalInput, goalPage, goals, goalPatch, review, reviewInput, reviewPage, reviews, reviewPatch, updateGoal, updateReview } from "./performance.js";
+import { course, courseInput, coursePage, coursePatch, courses, createCourse, createEnrollment, createSession, deleteCourse, deleteEnrollment, deleteSession, enrollment, enrollmentInput, enrollmentPage, enrollmentPatch, enrollments, session, sessionInput, sessionPage, sessionPatch, sessions, updateCourse, updateEnrollment, updateSession } from "./training.js";
+import {
+  attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
+  createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
+  employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
+  leaveInput, leavePage, leavePatch, leaveRequests, createLeaveRequest, dependentInput, dependentPage,
+  dependentPatch, dependents, createDependent, membershipInput, membershipPatch, memberships,
+  namedRecord, namedRecordPatch, newEmployee, employeePatch, organizationPatch, page, type Access,
+  updateAttendance, updateContract, updateDependent, updateEmployee, updateLeaveRequest, updateMembership,
+  updateCatalogEntry, catalogEntry, organization, updateOrganization, membership, contract, attendance, leaveRequest, dependent,
+  deleteOrganization, deleteCatalogEntry, deleteEmployee, deleteMembership, deleteContract, deleteAttendance,
+  deleteLeaveRequest, deleteDependent,
+  workforceSummary
+} from "./workforce.js";
+
+export function buildApp(db: PrismaClient, authenticate: Authenticate) {
+  const app = Fastify({
+    logger: true, logController: new Fastify.LogController({ disableRequestLogging: true }),
+    bodyLimit: 32 * 1024,
+    requestIdHeader: false, genReqId: () => randomUUID()
+  });
+  app.register(rateLimit, {
+    global: true,
+    max: 120,
+    timeWindow: "1 minute",
+    errorResponseBuilder: (_request, context) => ({
+      statusCode: 429,
+      error: "Too Many Requests",
+      message: `Rate limit exceeded, retry in ${context.after}`
+    })
+  });
+  app.addHook("onRequest", async (request, reply) => {
+    reply.header("X-Correlation-Id", request.id).header("Cache-Control", "no-store");
+  });
+  app.addHook("onResponse", async (request, reply) => {
+    request.log.info({ route: request.routeOptions.url, method: request.method, status: reply.statusCode });
+  });
+  app.addHook("onClose", async () => db.$disconnect());
+  app.setErrorHandler((error, request, reply) => {
+    const failure = publicError(error);
+    if (failure.status === 401) reply.header("WWW-Authenticate", "Bearer");
+    if (failure.status >= 500) request.log.error({ code: failure.code });
+    return reply.code(failure.status).send({ error: failure.code, correlationId: request.id });
+  });
+  app.setNotFoundHandler(() => { throw new ApiError(404, "not_found"); });
+
+  const catalogs = ["establishments", "departments", "positions"] as const;
+  app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
+  app.get("/health/ready", async (_request, reply) => {
+    try {
+      await db.$queryRaw(Prisma.sql`SELECT 1`);
+      return { service: "siper-workforce-service", status: "ok" };
+    } catch {
+      return reply.code(503).send({ service: "siper-workforce-service", status: "not_ready" });
+    }
+  });
+  app.get("/api/v1", async () => ({
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "leave-accrual-runs", "holiday-calendars", "work-schedules", "work-schedule-assignments", "work-shifts", "work-shift-assignments", "overtime-rules", "telework-policies", "telework-declarations", "performance-goals", "performance-reviews", "training-courses", "training-sessions", "training-enrollments", "reports"]
+  }));
+
+  async function scoped<T>(request: FastifyRequest, permission: string,
+    run: (tx: Prisma.TransactionClient, access: Access) => Promise<T>) {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    return db.$transaction(async tx => {
+      const access = await authorize(tx, principal, organizationId, permission);
+      const result = await run(tx, access);
+      if (request.method !== "GET") {
+        const route = request.routeOptions.url ?? request.url.split("?")[0];
+        const resourceType = route.split("/")[3] ?? "unknown";
+        const resourceId = result && typeof result === "object" && "id" in result
+          && typeof result.id === "string" ? result.id : null;
+        await recordMutation(tx, {
+          principal,
+          organizationId,
+          membershipId: access.membershipId,
+          correlationId: request.id,
+          action: request.method.toLowerCase(),
+          resourceType,
+          resourceId,
+          metadata: { route }
+        });
+      }
+      return result;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  }
+
+  for (const kind of catalogs) {
+    app.get("/api/v1/" + kind, request =>
+      scoped(request, "hr:organization:read", (tx, access) =>
+        catalog(tx, access, kind, page.parse(request.query))));
+    app.post("/api/v1/" + kind, async (request, reply) => {
+      const created = await scoped(request, "hr:organization:write", (tx, access) =>
+        createCatalogEntry(tx, access, kind, idempotencyKey.parse(request.headers["idempotency-key"]),
+          namedRecord.parse(request.body)));
+      return reply.code(201).send(created);
+    });
+    app.patch<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
+      scoped(request, "hr:organization:write", (tx, access) =>
+        updateCatalogEntry(tx, access, kind, id.parse(request.params.id), namedRecordPatch.parse(request.body))));
+    app.get<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
+      scoped(request, "hr:organization:read", (tx, access) =>
+        catalogEntry(tx, access, kind, id.parse(request.params.id))));
+    app.delete<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
+      scoped(request, "hr:organization:write", (tx, access) =>
+        deleteCatalogEntry(tx, access, kind, id.parse(request.params.id))));
+  }
+
+  app.get("/api/v1/organization", request => scoped(request, "hr:organization:read",
+    (tx, access) => organization(tx, access)));
+  app.patch("/api/v1/organization", request => scoped(request, "hr:organization:write",
+    (tx, access) => updateOrganization(tx, access, organizationPatch.parse(request.body))));
+  app.delete("/api/v1/organization", request => scoped(request, "hr:organization:write",
+    (tx, access) => deleteOrganization(tx, access)));
+
+  app.get("/api/v1/employees", request => scoped(request, "hr:employees:read",
+    (tx, access) => employees(tx, access, employeePage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
+    scoped(request, "hr:employees:read", (tx, access) => employee(tx, access, id.parse(request.params.id))));
+  app.post("/api/v1/employees", async (request, reply) => {
+    const created = await scoped(request, "hr:employees:write", (tx, access) =>
+      createEmployee(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        newEmployee.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/employees/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
+    scoped(request, "hr:employees:write", (tx, access) =>
+      updateEmployee(tx, access, id.parse(request.params.id), employeePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
+    scoped(request, "hr:employees:write", (tx, access) =>
+      deleteEmployee(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/memberships", request => scoped(request, "hr:admin",
+    (tx, access) => memberships(tx, access, page.parse(request.query))));
+  app.post("/api/v1/memberships", async (request, reply) => {
+    const created = await scoped(request, "hr:admin", (tx, access) =>
+      createMembership(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        membershipInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/memberships/" + created.id).send(created);
+  });
+  app.get<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
+    scoped(request, "hr:admin", (tx, access) => membership(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
+    scoped(request, "hr:admin", (tx, access) =>
+      updateMembership(tx, access, id.parse(request.params.id), membershipPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
+    scoped(request, "hr:admin", (tx, access) =>
+      deleteMembership(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/contracts", request => scoped(request, "hr:contracts:read",
+    (tx, access) => contracts(tx, access, contractPage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
+    scoped(request, "hr:contracts:read", (tx, access) => contract(tx, access, id.parse(request.params.id))));
+  app.post("/api/v1/contracts", async (request, reply) => {
+    const created = await scoped(request, "hr:contracts:write", (tx, access) =>
+      createContract(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        contractInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/contracts/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
+    scoped(request, "hr:contracts:write", (tx, access) =>
+      updateContract(tx, access, id.parse(request.params.id), contractPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
+    scoped(request, "hr:contracts:write", (tx, access) =>
+      deleteContract(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/attendance", request => scoped(request, "hr:attendance:read",
+    (tx, access) => attendances(tx, access, attendancePage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
+    scoped(request, "hr:attendance:read", (tx, access) => attendance(tx, access, id.parse(request.params.id))));
+  app.post("/api/v1/attendance", async (request, reply) => {
+    const created = await scoped(request, "hr:attendance:write", (tx, access) =>
+      createAttendance(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        attendanceInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/attendance/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
+    scoped(request, "hr:attendance:write", (tx, access) =>
+      updateAttendance(tx, access, id.parse(request.params.id), attendancePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
+    scoped(request, "hr:attendance:write", (tx, access) =>
+      deleteAttendance(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/leave-requests", request => scoped(request, "hr:leave:read",
+    (tx, access) => leaveRequests(tx, access, leavePage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
+    scoped(request, "hr:leave:read", (tx, access) => leaveRequest(tx, access, id.parse(request.params.id))));
+  app.post("/api/v1/leave-requests", async (request, reply) => {
+    const created = await scoped(request, "hr:leave:write", (tx, access) =>
+      createLeaveRequest(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        leaveInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/leave-requests/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
+    scoped(request, "hr:leave:write", (tx, access) =>
+      updateLeaveRequest(tx, access, id.parse(request.params.id), leavePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
+    scoped(request, "hr:leave:write", (tx, access) =>
+      deleteLeaveRequest(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/dependents", request => scoped(request, "hr:dependents:read",
+    (tx, access) => dependents(tx, access, dependentPage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
+    scoped(request, "hr:dependents:read", (tx, access) => dependent(tx, access, id.parse(request.params.id))));
+  app.post("/api/v1/dependents", async (request, reply) => {
+    const created = await scoped(request, "hr:dependents:write", (tx, access) =>
+      createDependent(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        dependentInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/dependents/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
+    scoped(request, "hr:dependents:write", (tx, access) =>
+      updateDependent(tx, access, id.parse(request.params.id), dependentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
+    scoped(request, "hr:dependents:write", (tx, access) =>
+      deleteDependent(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/reports/workforce-summary", request => scoped(request, "hr:reports:read",
+    (tx, access) => workforceSummary(tx, access)));
+
+  app.get("/api/v1/recruiting/requisitions", request => scoped(request, "hr:recruiting:read", (tx, access) => requisitions(tx, access, requisitionPage.parse(request.query))));
+  app.post("/api/v1/recruiting/requisitions", async (request, reply) => { const created = await scoped(request, "hr:recruiting:write", (tx, access) => createRequisition(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), requisitionInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/recruiting/requisitions/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/recruiting/requisitions/:id", request => scoped(request, "hr:recruiting:read", (tx, access) => requisition(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/recruiting/requisitions/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => updateRequisition(tx, access, id.parse(request.params.id), requisitionPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/recruiting/requisitions/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => deleteRequisition(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/recruiting/candidates", request => scoped(request, "hr:recruiting:read", (tx, access) => candidates(tx, access, candidatePage.parse(request.query))));
+  app.post("/api/v1/recruiting/candidates", async (request, reply) => { const created = await scoped(request, "hr:recruiting:write", (tx, access) => createCandidate(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), candidateInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/recruiting/candidates/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/recruiting/candidates/:id", request => scoped(request, "hr:recruiting:read", (tx, access) => candidate(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/recruiting/candidates/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => updateCandidate(tx, access, id.parse(request.params.id), candidatePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/recruiting/candidates/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => deleteCandidate(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/recruiting/applications", request => scoped(request, "hr:recruiting:read", (tx, access) => applications(tx, access, applicationPage.parse(request.query))));
+  app.post("/api/v1/recruiting/applications", async (request, reply) => { const created = await scoped(request, "hr:recruiting:write", (tx, access) => createApplication(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), applicationInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/recruiting/applications/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/recruiting/applications/:id", request => scoped(request, "hr:recruiting:read", (tx, access) => application(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/recruiting/applications/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => updateApplication(tx, access, id.parse(request.params.id), applicationPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/recruiting/applications/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => deleteApplication(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/onboarding/cases", request => scoped(request, "hr:onboarding:read", (tx, access) => cases(tx, access, onboardingCasePage.parse(request.query))));
+  app.post("/api/v1/onboarding/cases", async (request, reply) => { const created = await scoped(request, "hr:onboarding:write", (tx, access) => createCase(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), onboardingCaseInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/onboarding/cases/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/onboarding/cases/:id", request => scoped(request, "hr:onboarding:read", (tx, access) => onboardingCase(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/onboarding/cases/:id", request => scoped(request, "hr:onboarding:write", (tx, access) => updateCase(tx, access, id.parse(request.params.id), onboardingCasePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/onboarding/cases/:id", request => scoped(request, "hr:onboarding:write", (tx, access) => deleteCase(tx, access, id.parse(request.params.id))));
+  app.get<{ Params: { id: string } }>("/api/v1/onboarding/cases/:id/tasks", request => scoped(request, "hr:onboarding:read", (tx, access) => tasks(tx, access, id.parse(request.params.id), onboardingTaskPage.parse(request.query))));
+  app.post<{ Params: { id: string } }>("/api/v1/onboarding/cases/:id/tasks", async (request, reply) => { const created = await scoped(request, "hr:onboarding:write", (tx, access) => createTask(tx, access, id.parse(request.params.id), idempotencyKey.parse(request.headers["idempotency-key"]), onboardingTaskInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/onboarding/tasks/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/onboarding/tasks/:id", request => scoped(request, "hr:onboarding:read", (tx, access) => task(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/onboarding/tasks/:id", request => scoped(request, "hr:onboarding:write", (tx, access) => updateTask(tx, access, id.parse(request.params.id), onboardingTaskPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/onboarding/tasks/:id", request => scoped(request, "hr:onboarding:write", (tx, access) => deleteTask(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/documents", request => scoped(request, "hr:documents:read", (tx, access) => documents(tx, access, documentPage.parse(request.query))));
+  app.post("/api/v1/documents", async (request, reply) => { const created = await scoped(request, "hr:documents:write", (tx, access) => createDocument(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), documentInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/documents/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:read", (tx, access) => document(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => updateDocument(tx, access, id.parse(request.params.id), documentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => deleteDocument(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/offboarding/cases", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingCases(tx, access, offboardingCasePage.parse(request.query))));
+  app.post("/api/v1/offboarding/cases", async (request, reply) => { const created = await scoped(request, "hr:offboarding:write", (tx, access) => createOffboardingCase(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), offboardingCaseInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/offboarding/cases/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingCase(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => updateOffboardingCase(tx, access, id.parse(request.params.id), offboardingCasePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => deleteOffboardingCase(tx, access, id.parse(request.params.id))));
+  app.get<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id/tasks", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingTasks(tx, access, id.parse(request.params.id), offboardingTaskPage.parse(request.query))));
+  app.post<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id/tasks", async (request, reply) => { const created = await scoped(request, "hr:offboarding:write", (tx, access) => createOffboardingTask(tx, access, id.parse(request.params.id), idempotencyKey.parse(request.headers["idempotency-key"]), offboardingTaskInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/offboarding/tasks/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/offboarding/tasks/:id", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingTask(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/offboarding/tasks/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => updateOffboardingTask(tx, access, id.parse(request.params.id), offboardingTaskPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/offboarding/tasks/:id", request => scoped(request, "hr:offboarding:write", (tx, access) => deleteOffboardingTask(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/time-entries", request => scoped(request, "hr:time:read", (tx, access) => timeEntries(tx, access, timeEntryPage.parse(request.query))));
+  app.post("/api/v1/time-entries", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createTimeEntry(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), timeEntryInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/time-entries/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/time-entries/:id", request => scoped(request, "hr:time:read", (tx, access) => timeEntry(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/time-entries/:id", request => scoped(request, "hr:time:write", (tx, access) => updateTimeEntry(tx, access, id.parse(request.params.id), timeEntryPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/time-entries/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteTimeEntry(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/leave-policies", request => scoped(request, "hr:leave:read", (tx, access) => policies(tx, access, policyPage.parse(request.query))));
+  app.post("/api/v1/leave-policies", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createPolicy(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), policyInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/leave-policies/:id", request => scoped(request, "hr:leave:read", (tx, access) => policy(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/leave-policies/:id", request => scoped(request, "hr:leave:write", (tx, access) => updatePolicy(tx, access, id.parse(request.params.id), policyPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/leave-policies/:id", request => scoped(request, "hr:leave:write", (tx, access) => deletePolicy(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/leave-balances", request => scoped(request, "hr:leave:read", (tx, access) => balances(tx, access, balancePage.parse(request.query))));
+  app.post("/api/v1/leave-balances", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createBalance(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), balanceInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/leave-balances/:id", request => scoped(request, "hr:leave:read", (tx, access) => balance(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/leave-balances/:id", request => scoped(request, "hr:leave:write", (tx, access) => updateBalance(tx, access, id.parse(request.params.id), balancePatch.parse(request.body))));
+  app.get("/api/v1/leave-accrual-runs", request => scoped(request, "hr:leave:read", (tx, access) => accrualRuns(tx, access, accrualRunPage.parse(request.query))));
+  app.post("/api/v1/leave-accrual-runs", async (request, reply) => { const created = await scoped(request, "hr:leave:write", (tx, access) => createAccrualRun(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), accrualRunInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/leave-accrual-runs/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/leave-accrual-runs/:id", request => scoped(request, "hr:leave:read", (tx, access) => accrualRun(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/work-shifts", request => scoped(request, "hr:time:read", (tx, access) => shifts(tx, access, shiftPage.parse(request.query))));
+  app.post("/api/v1/work-shifts", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createShift(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), shiftInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/work-shifts/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-shifts/:id", request => scoped(request, "hr:time:read", (tx, access) => shift(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-shifts/:id", request => scoped(request, "hr:time:write", (tx, access) => updateShift(tx, access, id.parse(request.params.id), shiftPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-shifts/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteShift(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/work-shift-assignments", request => scoped(request, "hr:time:read", (tx, access) => shiftAssignments(tx, access, shiftAssignmentPage.parse(request.query))));
+  app.post("/api/v1/work-shift-assignments", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createShiftAssignment(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), shiftAssignmentInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/work-shift-assignments/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-shift-assignments/:id", request => scoped(request, "hr:time:read", (tx, access) => shiftAssignment(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-shift-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => updateShiftAssignment(tx, access, id.parse(request.params.id), shiftAssignmentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-shift-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteShiftAssignment(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/performance-goals", request => scoped(request, "hr:performance:read", (tx, access) => goals(tx, access, goalPage.parse(request.query))));
+  app.post("/api/v1/performance-goals", async (request, reply) => { const created = await scoped(request, "hr:performance:write", (tx, access) => createGoal(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), goalInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/performance-goals/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/performance-goals/:id", request => scoped(request, "hr:performance:read", (tx, access) => goal(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/performance-goals/:id", request => scoped(request, "hr:performance:write", (tx, access) => updateGoal(tx, access, id.parse(request.params.id), goalPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/performance-goals/:id", request => scoped(request, "hr:performance:write", (tx, access) => deleteGoal(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/performance-reviews", request => scoped(request, "hr:performance:read", (tx, access) => reviews(tx, access, reviewPage.parse(request.query))));
+  app.post("/api/v1/performance-reviews", async (request, reply) => { const created = await scoped(request, "hr:performance:write", (tx, access) => createReview(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), reviewInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/performance-reviews/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/performance-reviews/:id", request => scoped(request, "hr:performance:read", (tx, access) => review(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/performance-reviews/:id", request => scoped(request, "hr:performance:write", (tx, access) => updateReview(tx, access, id.parse(request.params.id), reviewPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/performance-reviews/:id", request => scoped(request, "hr:performance:write", (tx, access) => deleteReview(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/training-courses", request => scoped(request, "hr:training:read", (tx, access) => courses(tx, access, coursePage.parse(request.query))));
+  app.post("/api/v1/training-courses", async (request, reply) => { const created = await scoped(request, "hr:training:write", (tx, access) => createCourse(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), courseInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/training-courses/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/training-courses/:id", request => scoped(request, "hr:training:read", (tx, access) => course(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/training-courses/:id", request => scoped(request, "hr:training:write", (tx, access) => updateCourse(tx, access, id.parse(request.params.id), coursePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/training-courses/:id", request => scoped(request, "hr:training:write", (tx, access) => deleteCourse(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/training-sessions", request => scoped(request, "hr:training:read", (tx, access) => sessions(tx, access, sessionPage.parse(request.query))));
+  app.post("/api/v1/training-sessions", async (request, reply) => { const created = await scoped(request, "hr:training:write", (tx, access) => createSession(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), sessionInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/training-sessions/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/training-sessions/:id", request => scoped(request, "hr:training:read", (tx, access) => session(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/training-sessions/:id", request => scoped(request, "hr:training:write", (tx, access) => updateSession(tx, access, id.parse(request.params.id), sessionPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/training-sessions/:id", request => scoped(request, "hr:training:write", (tx, access) => deleteSession(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/training-enrollments", request => scoped(request, "hr:training:read", (tx, access) => enrollments(tx, access, enrollmentPage.parse(request.query))));
+  app.post("/api/v1/training-enrollments", async (request, reply) => { const created = await scoped(request, "hr:training:write", (tx, access) => createEnrollment(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), enrollmentInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/training-enrollments/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/training-enrollments/:id", request => scoped(request, "hr:training:read", (tx, access) => enrollment(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/training-enrollments/:id", request => scoped(request, "hr:training:write", (tx, access) => updateEnrollment(tx, access, id.parse(request.params.id), enrollmentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/training-enrollments/:id", request => scoped(request, "hr:training:write", (tx, access) => deleteEnrollment(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/holiday-calendars", request => scoped(request, "hr:organization:read", (tx, access) => calendars(tx, access, calendarPage.parse(request.query))));
+  app.post("/api/v1/holiday-calendars", async (request, reply) => { const created = await scoped(request, "hr:organization:write", (tx, access) => createCalendar(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), calendarInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id", request => scoped(request, "hr:organization:read", (tx, access) => calendar(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id", request => scoped(request, "hr:organization:write", (tx, access) => updateCalendar(tx, access, id.parse(request.params.id), calendarPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id", request => scoped(request, "hr:organization:write", (tx, access) => deleteCalendar(tx, access, id.parse(request.params.id))));
+  app.get<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id/holidays", request => scoped(request, "hr:organization:read", (tx, access) => holidays(tx, access, id.parse(request.params.id), holidayPage.parse(request.query))));
+  app.post<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id/holidays", async (request, reply) => { const created = await scoped(request, "hr:organization:write", (tx, access) => createHoliday(tx, access, id.parse(request.params.id), idempotencyKey.parse(request.headers["idempotency-key"]), holidayInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/holidays/:id", request => scoped(request, "hr:organization:read", (tx, access) => holiday(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/holidays/:id", request => scoped(request, "hr:organization:write", (tx, access) => updateHoliday(tx, access, id.parse(request.params.id), holidayPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/holidays/:id", request => scoped(request, "hr:organization:write", (tx, access) => deleteHoliday(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/work-schedules", request => scoped(request, "hr:time:read", (tx, access) => schedules(tx, access, schedulePage.parse(request.query))));
+  app.post("/api/v1/work-schedules", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createSchedule(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), scheduleInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/work-schedules/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedules/:id", request => scoped(request, "hr:time:read", (tx, access) => schedule(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-schedules/:id", request => scoped(request, "hr:time:write", (tx, access) => updateSchedule(tx, access, id.parse(request.params.id), schedulePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-schedules/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteSchedule(tx, access, id.parse(request.params.id))));
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedules/:id/days", request => scoped(request, "hr:time:read", (tx, access) => scheduleDays(tx, access, id.parse(request.params.id), schedulePage.parse(request.query))));
+  app.post<{ Params: { id: string } }>("/api/v1/work-schedules/:id/days", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createScheduleDay(tx, access, id.parse(request.params.id), idempotencyKey.parse(request.headers["idempotency-key"]), scheduleDayInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedule-days/:id", request => scoped(request, "hr:time:read", (tx, access) => scheduleDay(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-schedule-days/:id", request => scoped(request, "hr:time:write", (tx, access) => updateScheduleDay(tx, access, id.parse(request.params.id), scheduleDayPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-schedule-days/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteScheduleDay(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/work-schedule-assignments", request => scoped(request, "hr:time:read", (tx, access) => assignments(tx, access, assignmentPage.parse(request.query))));
+  app.post("/api/v1/work-schedule-assignments", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createAssignment(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), assignmentInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/work-schedule-assignments/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:read", (tx, access) => assignment(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => updateAssignment(tx, access, id.parse(request.params.id), assignmentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteAssignment(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/overtime-rules", request => scoped(request, "hr:time:read", (tx, access) => overtimeRules(tx, access, overtimeRulePage.parse(request.query))));
+  app.post("/api/v1/overtime-rules", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createOvertimeRule(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), overtimeRuleInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/overtime-rules/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:read", (tx, access) => overtimeRule(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:write", (tx, access) => updateOvertimeRule(tx, access, id.parse(request.params.id), overtimeRulePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteOvertimeRule(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/time-summaries", request => scoped(request, "hr:time:read", (tx, access) => timeSummary(tx, access, timeSummaryQuery.parse(request.query))));
+  app.get("/api/v1/telework-policies", request => scoped(request, "hr:time:read", (tx, access) => teleworkPolicies(tx, access, teleworkPolicyPage.parse(request.query))));
+  app.post("/api/v1/telework-policies", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createTeleworkPolicy(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), teleworkPolicyInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/telework-policies/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/telework-policies/:id", request => scoped(request, "hr:time:read", (tx, access) => teleworkPolicy(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/telework-policies/:id", request => scoped(request, "hr:time:write", (tx, access) => updateTeleworkPolicy(tx, access, id.parse(request.params.id), teleworkPolicyPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/telework-policies/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteTeleworkPolicy(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/telework-declarations", request => scoped(request, "hr:time:read", (tx, access) => teleworkDeclarations(tx, access, teleworkDeclarationPage.parse(request.query))));
+  app.post("/api/v1/telework-declarations", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createTeleworkDeclaration(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), teleworkDeclarationInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/telework-declarations/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/telework-declarations/:id", request => scoped(request, "hr:time:read", (tx, access) => teleworkDeclaration(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/telework-declarations/:id", request => scoped(request, "hr:time:write", (tx, access) => updateTeleworkDeclaration(tx, access, id.parse(request.params.id), teleworkDeclarationPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/telework-declarations/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteTeleworkDeclaration(tx, access, id.parse(request.params.id))));
+  return app;
+}
+
+function publicError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  if (error instanceof ZodError) return new ApiError(400, "invalid_request");
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") return new ApiError(409, "duplicate");
+    if (error.code === "P2003") return new ApiError(422, "invalid_reference");
+    if (["P1001", "P1002", "P1017", "P2024", "P2028"].includes(error.code)) {
+      return new ApiError(503, "database_unavailable");
+    }
+  }
+  if (error instanceof Prisma.PrismaClientInitializationError) return new ApiError(503, "database_unavailable");
+  if (error && typeof error === "object" && "statusCode" in error
+      && typeof error.statusCode === "number" && [400, 413, 415].includes(error.statusCode)) {
+    return new ApiError(error.statusCode, "invalid_request");
+  }
+  if (error && typeof error === "object" && "statusCode" in error
+      && error.statusCode === 429) return new ApiError(429, "rate_limited");
+  return new ApiError(500, "internal_error");
+}

@@ -2,55 +2,1359 @@ openapi: 3.1.0
 info:
   title: SIPER Workforce API
   version: 0.1.0
-  description: Versioned API boundary for an autonomous workforce administration service.
+  license:
+    name: SIPER Source-Available License
+    url: https://github.com/jupi-z/siper-workforce-service/blob/main/LICENSE
+  description: >-
+    The API validates a bearer access token for siper-api. Human clients require
+    siper:access and service clients require siper:service. SIPER resolves local
+    permissions and establishment access per request. Responses carry X-Correlation-Id.
 servers:
-  - url: https://{host}
-    variables:
-      host:
-        default: api.example.com
+  - url: /
 security:
   - bearerAuth: []
 paths:
   /health:
     get:
       security: []
-      summary: Service health
+      operationId: getHealth
+      summary: Process liveness
       responses:
         '200':
-          description: Healthy service
+          description: Running process
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
-  /api/v1:
+                type: object
+                required: [service, status, version]
+                properties:
+                  service: { type: string }
+                  status: { const: ok }
+                  version: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /health/ready:
     get:
-      summary: API index
+      security: []
+      operationId: readiness
+      summary: Check service readiness
+      description: Public readiness probe. Returns 503 when SIPER cannot execute a database health query.
       responses:
         '200':
-          description: Available resources
-  /api/v1/employees:
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, status]
+                properties:
+                  service: { type: string, example: siper-workforce-service }
+                  status: { type: string, enum: [ok] }
+        '503':
+          description: Database dependency is unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, status]
+                properties:
+                  service: { type: string, example: siper-workforce-service }
+                  status: { type: string, enum: [not_ready] }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1:
     get:
-      summary: List employees visible to the caller
+      security: []
+      operationId: getApiIndex
+      summary: Public resource index
+      responses:
+        '200':
+          description: Registered business resources
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, version, resources]
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  resources: { type: array, items: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/organization:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: getOrganization
+      summary: Read the selected organization
+      description: Requires hr:organization:read in the selected organization.
+      responses:
+        '200':
+          description: Organization record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateOrganization
+      summary: Rename the selected organization
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrganizationPatch' }
+      responses:
+        '200':
+          description: Updated organization record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteOrganization
+      summary: Deactivate the selected organization
+      description: Requires hr:organization:write and organization-wide access. This is a lifecycle deactivation; records are retained and tenant access stops immediately.
+      responses:
+        '200':
+          description: Deactivated organization record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/establishments:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listEstablishments
+      summary: List visible establishments
+      description: Requires hr:organization:read in the selected organization.
       parameters:
-        - $ref: '#/components/parameters/TenantId'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Bounded employee list
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     post:
-      summary: Create an employee record
+      operationId: createEstablishment
+      summary: Create a record in establishments
+      description: Requires hr:organization:write across the entire organization.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedRecord' }
       responses:
         '201':
-          description: Employee created
-        '409':
-          description: Idempotency or uniqueness conflict
+          description: Created or replayed from a matching receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/departments:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listDepartments
+      summary: List visible departments
+      description: Requires hr:organization:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createDepartment
+      summary: Create a record in departments
+      description: Requires hr:organization:write across the entire organization.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedRecord' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/positions:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listPositions
+      summary: List visible positions
+      description: Requires hr:organization:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createPosition
+      summary: Create a record in positions
+      description: Requires hr:organization:write across the entire organization.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedRecord' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/establishments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getEstablishment
+      summary: Read one visible establishment
+      description: Requires hr:organization:read and visibility of the selected establishment.
+      responses:
+        '200':
+          description: Establishment record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateEstablishment
+      summary: Rename an establishment
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogPatch' }
+      responses:
+        '200':
+          description: Updated establishment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteEstablishment
+      summary: Deactivate an establishment
+      description: Requires hr:organization:write and organization-wide access. The catalog record is retained and excluded from active lists.
+      responses:
+        '200':
+          description: Deactivated establishment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/departments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getDepartment
+      summary: Read one department
+      description: Requires hr:organization:read in the selected organization.
+      responses:
+        '200':
+          description: Department record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateDepartment
+      summary: Rename a department
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogPatch' }
+      responses:
+        '200':
+          description: Updated department
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDepartment
+      summary: Deactivate a department
+      description: Requires hr:organization:write and organization-wide access. The catalog record is retained and excluded from active lists.
+      responses:
+        '200':
+          description: Deactivated department
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/positions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getPosition
+      summary: Read one position
+      description: Requires hr:organization:read in the selected organization.
+      responses:
+        '200':
+          description: Position record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updatePosition
+      summary: Rename a position
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogPatch' }
+      responses:
+        '200':
+          description: Updated position
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePosition
+      summary: Deactivate a position
+      description: Requires hr:organization:write and organization-wide access. The catalog record is retained and excluded from active lists.
+      responses:
+        '200':
+          description: Deactivated position
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/employees:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listEmployees
+      summary: List visible employees
+      description: Requires hr:employees:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: establishmentId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Page in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createEmployee
+      summary: Create a record in employees
+      description: Requires hr:employees:write and access to the target establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/memberships:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listMemberships
+      summary: List organization memberships
+      description: Requires hr:admin and organization-wide establishment access. Identity status is read from the local external identity link.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Membership page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createMembership
+      summary: Create an organization membership
+      description: Requires hr:admin and organization-wide establishment access. The identity is keyed by issuer and subject. The account remains globally owned by Monarque Auth.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MembershipInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/contracts:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listContracts
+      summary: List visible employment contracts
+      description: Requires hr:contracts:read. Results are filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
+      responses:
+        '200':
+          description: Contract page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContractPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createContract
+      summary: Create an employment contract
+      description: Requires hr:contracts:write and access to the employee's establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContractInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attendance:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listAttendance
+      summary: List visible attendance records
+      description: Requires hr:attendance:read. Results are filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: dateFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+      responses:
+        '200':
+          description: Attendance page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendancePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createAttendance
+      summary: Create an attendance record
+      description: Requires hr:attendance:write and access to the employee's establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attendance/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getAttendance
+      summary: Read one attendance record
+      description: Requires hr:attendance:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Attendance record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateAttendance
+      summary: Correct an attendance record
+      description: Requires hr:attendance:write and access to the employee's establishment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendancePatch' }
+      responses:
+        '200':
+          description: Updated attendance record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteAttendance
+      summary: Remove an attendance record from active views
+      description: Requires hr:attendance:write and access to the employee's establishment. The record is logically deleted and retained for audit history.
+      responses:
+        '200':
+          description: Logically deleted attendance record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/leave-requests:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listLeaveRequests
+      summary: List visible leave requests
+      description: Requires hr:leave:read. Results are filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: dateFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+      responses:
+        '200':
+          description: Leave request page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequestPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createLeaveRequest
+      summary: Create a leave request
+      description: Requires hr:leave:write and access to the employee's establishment. New requests start in PENDING.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeaveRequestInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/leave-requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getLeaveRequest
+      summary: Read one leave request
+      description: Requires hr:leave:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Leave request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateLeaveRequest
+      summary: Decide or cancel a leave request
+      description: Requires hr:leave:write. Pending requests can be approved, rejected or cancelled. Approved requests can be cancelled. Rejected and cancelled requests are terminal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeaveRequestPatch' }
+      responses:
+        '200':
+          description: Updated leave request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteLeaveRequest
+      summary: Cancel a leave request
+      description: Requires hr:leave:write. This applies the CANCELLED lifecycle state and retains the request history.
+      responses:
+        '200':
+          description: Cancelled leave request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dependents:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listDependents
+      summary: List visible dependents
+      description: Requires hr:dependents:read. This sensitive resource is filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Dependent page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependentPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createDependent
+      summary: Create a dependent record
+      description: Requires hr:dependents:write and access to the employee's establishment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DependentInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dependents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getDependent
+      summary: Read one dependent record
+      description: Requires hr:dependents:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Dependent record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dependent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateDependent
+      summary: Update a dependent record
+      description: Requires hr:dependents:write and access to the employee's establishment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DependentPatch' }
+      responses:
+        '200':
+          description: Updated dependent record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dependent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDependent
+      summary: Remove a dependent from active views
+      description: Requires hr:dependents:write and access to the employee's establishment. The dependent is logically deleted and retained for history.
+      responses:
+        '200':
+          description: Logically deleted dependent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dependent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/reports/workforce-summary:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: getWorkforceSummary
+      summary: Read the workforce summary
+      description: Requires hr:reports:read. Counts are filtered by the caller's establishment scope and contain no dependent details.
+      responses:
+        '200':
+          description: Scoped workforce summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkforceSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getContract
+      summary: Read one employment contract
+      description: Requires hr:contracts:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Contract record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateContract
+      summary: Update a contract status or end date
+      description: Requires hr:contracts:write and access to the employee's establishment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContractPatch' }
+      responses:
+        '200':
+          description: Updated contract
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteContract
+      summary: Terminate a contract
+      description: Requires hr:contracts:write and access to the employee's establishment. The contract is marked TERMINATED and retained for history.
+      responses:
+        '200':
+          description: Terminated contract
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/memberships/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getMembership
+      summary: Read one organization membership
+      description: Requires hr:admin and organization-wide establishment access.
+      responses:
+        '200':
+          description: Membership record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateMembership
+      summary: Update or revoke an organization membership
+      description: Requires hr:admin and organization-wide establishment access. Setting active to false revokes SIPER access while retaining the global identity and employee record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MembershipPatch' }
+      responses:
+        '200':
+          description: Updated membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteMembership
+      summary: Revoke an organization membership
+      description: Requires hr:admin and organization-wide establishment access. The membership is deactivated while identity and grants remain auditable.
+      responses:
+        '200':
+          description: Revoked membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/employees/{id}:
+    get:
+      operationId: getEmployee
+      summary: Read the directory fields of one visible employee
+      description: Requires hr:employees:read in the selected organization.
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Employee directory record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateEmployee
+      summary: Update an employee record
+      description: Requires hr:employees:write and access to the current and target establishment. Organization-wide access is required to unassign an employee from an establishment.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeePatch' }
+      responses:
+        '200':
+          description: Updated employee record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteEmployee
+      summary: Archive an employee
+      description: Requires hr:employees:write and access to the employee's establishment. The employee is marked INACTIVE and retained for historical integrity.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Archived employee record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/recruiting/requisitions:
+    get:
+      operationId: listRecruitingRequisitions
+      summary: List recruiting requisitions
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses: { '200': { description: Requisition page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } }
+    post:
+      operationId: createRecruitingRequisition
+      summary: Create a recruiting requisition
+      parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }
+      responses: { '201': { description: Created requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } }
+  /api/v1/recruiting/requisitions/{id}:
+    get: { operationId: getRecruitingRequisition, summary: Get a recruiting requisition, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateRecruitingRequisition, summary: Update requisition, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelRecruitingRequisition, summary: Cancel requisition, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/candidates:
+    get: { operationId: listRecruitingCandidates, summary: List candidates, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Candidate page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createRecruitingCandidate, summary: Create a candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/candidates/{id}:
+    get: { operationId: getRecruitingCandidate, summary: Get a candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateRecruitingCandidate, summary: Update candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: archiveRecruitingCandidate, summary: Archive candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Archived candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/applications:
+    get: { operationId: listRecruitingApplications, summary: List applications, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Application page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createRecruitingApplication, summary: Create an application, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/applications/{id}:
+    get: { operationId: getRecruitingApplication, summary: Get an application, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateRecruitingApplication, summary: Update application status, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: withdrawRecruitingApplication, summary: Withdraw application, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Withdrawn application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/onboarding/cases:
+    get: { operationId: listOnboardingCases, summary: List onboarding cases, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Onboarding case page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createOnboardingCase, summary: Create onboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created onboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/onboarding/cases/{id}:
+    get: { operationId: getOnboardingCase, summary: Get onboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Onboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateOnboardingCase, summary: Update onboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated onboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelOnboardingCase, summary: Cancel onboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled onboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/onboarding/cases/{id}/tasks:
+    get: { operationId: listOnboardingTasks, summary: List onboarding tasks, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Task page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createOnboardingTask, summary: Create onboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/onboarding/tasks/{id}:
+    get: { operationId: getOnboardingTask, summary: Get onboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Onboarding task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateOnboardingTask, summary: Update onboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelOnboardingTask, summary: Cancel onboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/documents:
+    get: { operationId: listEmployeeDocuments, summary: List employee document metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Document page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createEmployeeDocument, summary: Register document metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Registered document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/documents/{id}:
+    get: { operationId: getEmployeeDocument, summary: Get document metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateEmployeeDocument, summary: Update document status or metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deleteEmployeeDocument, summary: Logically delete document metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deleted document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/offboarding/cases:
+    get: { operationId: listOffboardingCases, summary: List offboarding cases, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Offboarding case page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createOffboardingCase, summary: Create offboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created offboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/offboarding/cases/{id}:
+    get: { operationId: getOffboardingCase, summary: Get offboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Offboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateOffboardingCase, summary: Update offboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated offboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelOffboardingCase, summary: Cancel offboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled offboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/offboarding/cases/{id}/tasks:
+    get: { operationId: listOffboardingTasks, summary: List offboarding tasks, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Task page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createOffboardingTask, summary: Create offboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/offboarding/tasks/{id}:
+    get: { operationId: getOffboardingTask, summary: Get offboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Offboarding task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateOffboardingTask, summary: Update offboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelOffboardingTask, summary: Cancel offboarding task, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled task, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/time-entries:
+    get: { operationId: listTimeEntries, summary: List time entries, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Time entry page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createTimeEntry, summary: Create time entry, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created time entry, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/time-entries/{id}:
+    get: { operationId: getTimeEntry, summary: Get time entry, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Time entry, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateTimeEntry, summary: Submit or approve time entry, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated time entry, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deleteTimeEntry, summary: Delete time entry logically, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deleted time entry, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/leave-policies:
+    get: { operationId: listLeavePolicies, summary: List leave policies, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Leave policy page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createLeavePolicy, summary: Create leave policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/leave-policies/{id}:
+    get: { operationId: getLeavePolicy, summary: Get leave policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Leave policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateLeavePolicy, summary: Update leave policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateLeavePolicy, summary: Deactivate leave policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/leave-balances:
+    get: { operationId: listLeaveBalances, summary: List leave balances, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Leave balance page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createLeaveBalance, summary: Create leave balance, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created balance, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/leave-balances/{id}:
+    get: { operationId: getLeaveBalance, summary: Get leave balance, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Leave balance, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateLeaveBalance, summary: Adjust leave balance counters, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated balance, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/leave-accrual-runs:
+    get: { operationId: listLeaveAccrualRuns, summary: List leave accrual runs, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Accrual run page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createLeaveAccrualRun, summary: Run annual leave accrual, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created accrual run, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/leave-accrual-runs/{id}:
+    get: { operationId: getLeaveAccrualRun, summary: Get leave accrual run, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Leave accrual run, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-shifts:
+    get: { operationId: listWorkShifts, summary: List shift templates, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Shift page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createWorkShift, summary: Create shift template, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created shift, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-shifts/{id}:
+    get: { operationId: getWorkShift, summary: Get shift template, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Shift, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateWorkShift, summary: Update shift template, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated shift, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateWorkShift, summary: Deactivate shift template, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated shift, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-shift-assignments:
+    get: { operationId: listWorkShiftAssignments, summary: List dated shift assignments, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Shift assignment page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createWorkShiftAssignment, summary: Assign a shift to an employee/date, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created shift assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-shift-assignments/{id}:
+    get: { operationId: getWorkShiftAssignment, summary: Get shift assignment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Shift assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateWorkShiftAssignment, summary: Complete or cancel shift assignment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated shift assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelWorkShiftAssignment, summary: Cancel shift assignment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled shift assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/holiday-calendars:
+    get: { operationId: listHolidayCalendars, summary: List holiday calendars, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Holiday calendar page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createHolidayCalendar, summary: Create holiday calendar, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created holiday calendar, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/holiday-calendars/{id}:
+    get: { operationId: getHolidayCalendar, summary: Get holiday calendar, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Holiday calendar, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateHolidayCalendar, summary: Update holiday calendar, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated holiday calendar, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateHolidayCalendar, summary: Deactivate holiday calendar, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated holiday calendar, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/holiday-calendars/{id}/holidays:
+    get: { operationId: listHolidays, summary: List holidays in a calendar, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Holiday page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createHoliday, summary: Add a holiday, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created holiday, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/holidays/{id}:
+    get: { operationId: getHoliday, summary: Get holiday, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Holiday, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateHoliday, summary: Update holiday, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated holiday, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deleteHoliday, summary: Delete holiday, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deleted holiday, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-schedules:
+    get: { operationId: listWorkSchedules, summary: List work schedules, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Work schedule page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createWorkSchedule, summary: Create work schedule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created work schedule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-schedules/{id}:
+    get: { operationId: getWorkSchedule, summary: Get work schedule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Work schedule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateWorkSchedule, summary: Update work schedule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated work schedule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateWorkSchedule, summary: Deactivate work schedule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated work schedule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-schedules/{id}/days:
+    get: { operationId: listWorkScheduleDays, summary: List work schedule days, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Schedule day page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createWorkScheduleDay, summary: Add a work schedule day, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created schedule day, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-schedule-days/{id}:
+    get: { operationId: getWorkScheduleDay, summary: Get work schedule day, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Schedule day, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateWorkScheduleDay, summary: Update work schedule day, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated schedule day, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deleteWorkScheduleDay, summary: Delete work schedule day, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deleted schedule day, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-schedule-assignments:
+    get: { operationId: listWorkScheduleAssignments, summary: List schedule assignments, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Assignment page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createWorkScheduleAssignment, summary: Assign a schedule to an employee, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/work-schedule-assignments/{id}:
+    get: { operationId: getWorkScheduleAssignment, summary: Get schedule assignment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Schedule assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateWorkScheduleAssignment, summary: Update schedule assignment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deleteWorkScheduleAssignment, summary: Delete schedule assignment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deleted assignment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/overtime-rules:
+    get: { operationId: listOvertimeRules, summary: List overtime rules, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Overtime rule page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createOvertimeRule, summary: Create overtime rule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created overtime rule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/overtime-rules/{id}:
+    get: { operationId: getOvertimeRule, summary: Get overtime rule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Overtime rule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateOvertimeRule, summary: Update overtime rule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated overtime rule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateOvertimeRule, summary: Deactivate overtime rule, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated overtime rule, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/time-summaries:
+    get: { operationId: getTimeSummary, summary: Calculate approved and overtime minutes, parameters: [{ $ref: '#/components/parameters/TenantId' }, { name: employeeId, in: query, required: true, schema: { $ref: '#/components/schemas/Id' } }, { name: dateFrom, in: query, required: true, schema: { type: string, format: date } }, { name: dateTo, in: query, required: true, schema: { type: string, format: date } }, { name: ruleId, in: query, schema: { $ref: '#/components/schemas/Id' } }], responses: { '200': { description: Approved time summary, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/telework-policies:
+    get: { operationId: listTeleworkPolicies, summary: List telework policies, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Telework policy page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createTeleworkPolicy, summary: Create telework policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created telework policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/telework-policies/{id}:
+    get: { operationId: getTeleworkPolicy, summary: Get telework policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Telework policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateTeleworkPolicy, summary: Update telework policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated telework policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateTeleworkPolicy, summary: Deactivate telework policy, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated telework policy, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/telework-declarations:
+    get: { operationId: listTeleworkDeclarations, summary: List telework declarations, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Telework declaration page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createTeleworkDeclaration, summary: Create telework declaration, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created telework declaration, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/telework-declarations/{id}:
+    get: { operationId: getTeleworkDeclaration, summary: Get telework declaration, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Telework declaration, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateTeleworkDeclaration, summary: Submit or approve telework declaration, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated telework declaration, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: rejectTeleworkDeclaration, summary: Reject telework declaration, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Rejected telework declaration, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/performance-goals:
+    get: { operationId: listPerformanceGoals, summary: List performance goals, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Goal page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createPerformanceGoal, summary: Create performance goal, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created goal, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/performance-goals/{id}:
+    get: { operationId: getPerformanceGoal, summary: Get performance goal, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Performance goal, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updatePerformanceGoal, summary: Update goal progress or lifecycle, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated goal, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelPerformanceGoal, summary: Cancel performance goal, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled goal, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/performance-reviews:
+    get: { operationId: listPerformanceReviews, summary: List performance reviews, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Review page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createPerformanceReview, summary: Create performance review, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created review, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/performance-reviews/{id}:
+    get: { operationId: getPerformanceReview, summary: Get performance review, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Performance review, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updatePerformanceReview, summary: Submit or acknowledge performance review, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated review, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelPerformanceReview, summary: Cancel performance review, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled review, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/training-courses:
+    get: { operationId: listTrainingCourses, summary: List training courses, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Course page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createTrainingCourse, summary: Create training course, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created course, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/training-courses/{id}:
+    get: { operationId: getTrainingCourse, summary: Get training course, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Training course, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateTrainingCourse, summary: Update training course, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated course, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: deactivateTrainingCourse, summary: Deactivate training course, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deactivated course, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/training-sessions:
+    get: { operationId: listTrainingSessions, summary: List training sessions, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Session page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createTrainingSession, summary: Schedule training session, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created session, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/training-sessions/{id}:
+    get: { operationId: getTrainingSession, summary: Get training session, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Training session, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateTrainingSession, summary: Update training session lifecycle, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated session, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelTrainingSession, summary: Cancel training session, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled session, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/training-enrollments:
+    get: { operationId: listTrainingEnrollments, summary: List training enrollments, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Enrollment page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createTrainingEnrollment, summary: Enroll employee in training session, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created enrollment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/Error' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/training-enrollments/{id}:
+    get: { operationId: getTrainingEnrollment, summary: Get training enrollment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Training enrollment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateTrainingEnrollment, summary: Complete or cancel enrollment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated enrollment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelTrainingEnrollment, summary: Cancel training enrollment, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled enrollment, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
 components:
   securitySchemes:
     bearerAuth:
@@ -62,7 +1366,8 @@ components:
       name: X-Tenant-Id
       in: header
       required: true
-      schema: { type: string }
+      description: Selects a local organization. Current SIPER membership determines access.
+      schema: { $ref: '#/components/schemas/Id' }
     Limit:
       name: limit
       in: query
@@ -70,22 +1375,430 @@ components:
     Cursor:
       name: cursor
       in: query
-      schema: { type: string }
+      description: Last ID returned on the preceding page
+      schema: { $ref: '#/components/schemas/Id' }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      required: false
-      schema: { type: string, maxLength: 128 }
+      required: true
+      description: Unique per membership and resource collection. Repeat with the same normalized payload to recover the original ID.
+      schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
   responses:
+    BadRequest:
+      description: Invalid JSON, header, parameter or field
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Unauthorized:
-      description: Authentication required
+      description: Missing or invalid bearer access token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Authenticated principal lacks the required scope
+      description: Application grant, approved client, active membership, permission or establishment access missing
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: No visible record with this ID
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Duplicate record or idempotency key reused with different data
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidReference:
+      description: Unknown or out-of-organization reference
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Identity verification or database unavailable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
   schemas:
-    HealthResponse:
+    Id: { type: string, format: uuid }
+    RecruitingInput:
       type: object
-      required: [service, status, version]
+      additionalProperties: true
+      description: Resource-specific recruiting input validated by the selected endpoint.
+    RecruitingResource:
+      type: object
+      additionalProperties: true
+      required: [id]
       properties:
-        service: { type: string }
-        status: { type: string, enum: [ok] }
-        version: { type: string }
+        id: { $ref: '#/components/schemas/Id' }
+    RecruitingPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RecruitingResource' } }
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+    OptionalId: { type: [string, 'null'], format: uuid }
+    Name: { type: string, minLength: 1, maxLength: 120 }
+    Error:
+      type: object
+      required: [error, correlationId]
+      properties:
+        error: { type: string }
+        correlationId: { $ref: '#/components/schemas/Id' }
+    Created:
+      type: object
+      required: [id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+    NamedRecord:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+    CatalogPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
+    CatalogEntry:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
+    OrganizationPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
+    Organization:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
+    CatalogPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name, active]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              name: { $ref: '#/components/schemas/Name' }
+              active: { type: boolean }
+    EmployeeInput:
+      type: object
+      additionalProperties: false
+      required: [employeeNumber, firstName, lastName, establishmentId]
+      properties:
+        employeeNumber: { type: string, minLength: 1, maxLength: 64 }
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        establishmentId: { $ref: '#/components/schemas/Id' }
+        departmentId: { $ref: '#/components/schemas/Id' }
+        positionId: { $ref: '#/components/schemas/Id' }
+        email: { type: string, format: email, maxLength: 320 }
+        phone: { type: string, maxLength: 40 }
+        birthDate: { type: string, format: date }
+    EmployeePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        employeeNumber: { type: string, minLength: 1, maxLength: 64 }
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        departmentId: { $ref: '#/components/schemas/OptionalId' }
+        positionId: { $ref: '#/components/schemas/OptionalId' }
+        email: { type: [string, 'null'], format: email, maxLength: 320 }
+        phone: { type: [string, 'null'], maxLength: 40 }
+        birthDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [ACTIVE, INACTIVE, SUSPENDED] }
+    MembershipInput:
+      type: object
+      additionalProperties: false
+      required: [issuer, subject, kind, establishmentIds, permissions]
+      properties:
+        issuer: { type: string, format: uri, maxLength: 500 }
+        subject: { type: string, minLength: 1, maxLength: 500 }
+        kind: { type: string, enum: [HUMAN, SERVICE] }
+        employeeId: { $ref: '#/components/schemas/OptionalId' }
+        active: { type: boolean, default: false }
+        allEstablishments: { type: boolean, default: false }
+        establishmentIds: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Id' } }
+        permissions: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z][a-z0-9:._-]*$' } }
+    MembershipPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        employeeId: { $ref: '#/components/schemas/OptionalId' }
+        active: { type: boolean }
+        allEstablishments: { type: boolean }
+        establishmentIds: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Id' } }
+        permissions: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z][a-z0-9:._-]*$' } }
+    Membership:
+      type: object
+      required: [id, issuer, subject, kind, identityActive, active, employeeId, allEstablishments, establishmentIds, permissions]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        issuer: { type: string, format: uri }
+        subject: { type: string }
+        kind: { type: string, enum: [HUMAN, SERVICE] }
+        identityActive: { type: boolean }
+        active: { type: boolean }
+        employeeId: { $ref: '#/components/schemas/OptionalId' }
+        allEstablishments: { type: boolean }
+        establishmentIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        permissions: { type: array, items: { type: string } }
+    MembershipPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Membership' }
+    ContractInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, type, startDate]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [PERMANENT, FIXED_TERM, INTERNSHIP, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+    ContractPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        endDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
+    Contract:
+      type: object
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, type, startDate, endDate, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        type: { type: string, enum: [PERMANENT, FIXED_TERM, INTERNSHIP, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [ACTIVE, EXPIRED, TERMINATED] }
+    ContractPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Contract' }
+    AttendanceInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, date, status]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        date: { type: string, format: date }
+        checkIn: { type: string, format: date-time }
+        checkOut: { type: string, format: date-time }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: string, maxLength: 500 }
+    AttendancePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        checkIn: { type: [string, 'null'], format: date-time }
+        checkOut: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: [string, 'null'], maxLength: 500 }
+    Attendance:
+      type: object
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, date, checkIn, checkOut, status, note, deletedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        date: { type: string, format: date }
+        checkIn: { type: [string, 'null'], format: date-time }
+        checkOut: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: [string, 'null'], maxLength: 500 }
+        deletedAt: { type: [string, 'null'], format: date-time }
+    AttendancePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Attendance' }
+    LeaveRequestInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, type, startDate, endDate]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [ANNUAL, SICK, FAMILY, MATERNITY, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        holidayCalendarId: { $ref: '#/components/schemas/OptionalId' }
+        supportingDocumentId: { $ref: '#/components/schemas/OptionalId' }
+        reason: { type: string, maxLength: 1000 }
+    LeaveRequestPatch:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+        supportingDocumentId: { $ref: '#/components/schemas/OptionalId' }
+        reason: { type: [string, 'null'], maxLength: 1000 }
+    LeaveRequest:
+      type: object
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, type, startDate, endDate, reason, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        type: { type: string, enum: [ANNUAL, SICK, FAMILY, MATERNITY, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        reason: { type: [string, 'null'], maxLength: 1000 }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+    LeaveRequestPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LeaveRequest' }
+    DependentInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, firstName, lastName, relation]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
+        birthDate: { type: string, format: date }
+        isEligible: { type: boolean, default: true }
+    DependentPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
+        birthDate: { type: [string, 'null'], format: date }
+        isEligible: { type: boolean }
+    Dependent:
+      type: object
+      required: [id, employeeId, employeeNumber, employeeFirstName, employeeLastName, establishmentId, firstName, lastName, relation, birthDate, isEligible, deletedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        employeeFirstName: { type: string }
+        employeeLastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        firstName: { type: string }
+        lastName: { type: string }
+        relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
+        birthDate: { type: [string, 'null'], format: date }
+        isEligible: { type: boolean }
+        deletedAt: { type: [string, 'null'], format: date-time }
+    DependentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Dependent' }
+    WorkforceSummary:
+      type: object
+      required: [organizationId, employeeCount, employeesByStatus, activeContracts, pendingLeaveRequests, eligibleDependents]
+      properties:
+        organizationId: { $ref: '#/components/schemas/Id' }
+        employeeCount: { type: integer, minimum: 0 }
+        employeesByStatus:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+        activeContracts: { type: integer, minimum: 0 }
+        pendingLeaveRequests: { type: integer, minimum: 0 }
+        eligibleDependents: { type: integer, minimum: 0 }
+    Employee:
+      type: object
+      additionalProperties: false
+      required: [id, employeeNumber, firstName, lastName, status, establishmentId, departmentId, positionId]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        status: { type: string, enum: [ACTIVE, INACTIVE, SUSPENDED] }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        departmentId: { $ref: '#/components/schemas/OptionalId' }
+        positionId: { $ref: '#/components/schemas/OptionalId' }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'] }
+        birthDate: { type: [string, 'null'], format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    EmployeeDetail:
+      allOf:
+        - $ref: '#/components/schemas/Employee'
+        - type: object
+          required: [email, phone, birthDate, createdAt, updatedAt, archivedAt]
+          properties:
+            email: { type: [string, 'null'], format: email }
+            phone: { type: [string, 'null'] }
+            birthDate: { type: [string, 'null'], format: date }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            archivedAt: { type: [string, 'null'], format: date-time }
+    EmployeePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Employee' }

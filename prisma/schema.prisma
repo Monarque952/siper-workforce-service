@@ -7,8 +7,775 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Organization {
+  id             String          @id @default(uuid())
+  name           String
+  active         Boolean         @default(true)
+  establishments Establishment[]
+  departments    Department[]
+  positions      Position[]
+  memberships    Membership[]
+  employees      Employee[]
+  auditEvents    AuditEvent[]
+  outboxEvents   OutboxEvent[]
+  requisitions   JobRequisition[]
+  candidates     Candidate[]
+  applications   Application[]
+  onboardingCases OnboardingCase[]
+  onboardingTasks OnboardingTask[]
+  documents      EmployeeDocument[]
+  offboardingCases OffboardingCase[]
+  offboardingTasks OffboardingTask[]
+  timeEntries     TimeEntry[]
+  leavePolicies   LeavePolicy[]
+  leaveBalances   LeaveBalance[]
+  leaveAccrualRuns LeaveAccrualRun[]
+  holidayCalendars HolidayCalendar[]
+  workSchedules   WorkSchedule[]
+  scheduleAssignments WorkScheduleAssignment[]
+  overtimeRules   OvertimeRule[]
+  teleworkPolicies TeleworkPolicy[]
+  teleworkDeclarations TeleworkDeclaration[]
+  workShifts       WorkShift[]
+  shiftAssignments WorkShiftAssignment[]
+  performanceGoals PerformanceGoal[]
+  performanceReviews PerformanceReview[]
+  trainingCourses TrainingCourse[]
+  trainingSessions TrainingSession[]
+  trainingEnrollments TrainingEnrollment[]
+}
+
+model Establishment {
+  id             String               @id @default(uuid())
+  organizationId String
+  name           String
+  active         Boolean              @default(true)
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  employees      Employee[]
+  grants         EstablishmentGrant[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+enum PrincipalKind {
+  HUMAN
+  SERVICE
+}
+
+enum AuditOutcome {
+  SUCCEEDED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  FAILED
+}
+
+enum RequisitionStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  FILLED
+  CANCELLED
+}
+
+enum CandidateStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum OnboardingStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum OnboardingTaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum EmployeeDocumentType {
+  IDENTITY
+  CONTRACT
+  TAX
+  MEDICAL
+  OTHER
+}
+
+enum EmployeeDocumentStatus {
+  REQUESTED
+  UPLOADED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum TimeEntryKind {
+  REGULAR
+  OVERTIME
+  TELEWORK
+}
+
+enum TimeEntryStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum TeleworkLocation {
+  HOME
+  COWORKING
+  OTHER
+}
+
+enum TeleworkStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ShiftAssignmentStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+}
+
+enum PerformanceGoalStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PerformanceReviewStatus {
+  DRAFT
+  SUBMITTED
+  ACKNOWLEDGED
+  CANCELLED
+}
+
+enum TrainingSessionStatus {
+  PLANNED
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+enum TrainingEnrollmentStatus {
+  REGISTERED
+  COMPLETED
+  CANCELLED
+}
+
+model HolidayCalendar {
+  id             String    @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  holidays       Holiday[]
+  leaveRequests  LeaveRequest[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model Holiday {
+  id          String          @id @default(uuid())
+  calendarId  String
+  date        DateTime        @db.Date
+  name        String
+  recurring   Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  calendar    HolidayCalendar @relation(fields: [calendarId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([calendarId, date])
+  @@index([calendarId, date])
+}
+
+model WorkSchedule {
+  id             String                  @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String
+  active         Boolean                 @default(true)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  days           WorkScheduleDay[]
+  assignments    WorkScheduleAssignment[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model WorkScheduleDay {
+  id          String       @id @default(uuid())
+  scheduleId  String
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  breakMinutes Int        @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  schedule    WorkSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([scheduleId, weekday])
+  @@index([scheduleId, weekday])
+}
+
+model WorkScheduleAssignment {
+  id             String       @id @default(uuid())
+  organizationId String
+  employeeId     String
+  scheduleId     String
+  startDate      DateTime     @db.Date
+  endDate        DateTime?    @db.Date
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee     @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  schedule       WorkSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, startDate])
+  @@index([organizationId, scheduleId, startDate])
+}
+
+model OvertimeRule {
+  id                    String       @id @default(uuid())
+  organizationId        String
+  name                  String
+  weeklyMinutesThreshold Int
+  dailyMinutesThreshold Int?
+  multiplierPercent     Int          @default(125)
+  active                Boolean      @default(true)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model TeleworkPolicy {
+  id                String       @id @default(uuid())
+  organizationId    String
+  name              String
+  maxDaysPerWeek    Int
+  requireApproval   Boolean      @default(true)
+  homeAllowed       Boolean      @default(true)
+  coworkingAllowed  Boolean      @default(false)
+  otherAllowed      Boolean      @default(false)
+  active            Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  declarations      TeleworkDeclaration[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model TeleworkDeclaration {
+  id             String          @id @default(uuid())
+  organizationId String
+  employeeId     String
+  policyId       String
+  workDate       DateTime        @db.Date
+  location       TeleworkLocation
+  status         TeleworkStatus  @default(DRAFT)
+  note           String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee        @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  policy         TeleworkPolicy  @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, workDate])
+  @@index([organizationId, employeeId, workDate, status])
+}
+
+model WorkShift {
+  id             String              @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String
+  startMinute    Int
+  endMinute      Int
+  breakMinutes   Int               @default(0)
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignments    WorkShiftAssignment[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model WorkShiftAssignment {
+  id             String               @id @default(uuid())
+  organizationId String
+  employeeId     String
+  shiftId        String
+  workDate       DateTime             @db.Date
+  status         ShiftAssignmentStatus @default(PLANNED)
+  note           String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee             @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  shift          WorkShift            @relation(fields: [shiftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, workDate])
+  @@index([organizationId, workDate, status])
+}
+
+model PerformanceGoal {
+  id             String               @id @default(uuid())
+  organizationId String
+  employeeId     String
+  title          String
+  description    String?
+  dueDate        DateTime?            @db.Date
+  progressPercent Int                 @default(0)
+  status         PerformanceGoalStatus @default(DRAFT)
+  completedAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee              @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, status, id])
+  @@index([organizationId, dueDate])
+}
+
+model PerformanceReview {
+  id             String                @id @default(uuid())
+  organizationId String
+  employeeId     String
+  periodStart    DateTime              @db.Date
+  periodEnd      DateTime              @db.Date
+  status         PerformanceReviewStatus @default(DRAFT)
+  rating         Int?
+  feedback       String?
+  submittedAt    DateTime?
+  acknowledgedAt DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee               @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, periodStart, periodEnd])
+  @@index([organizationId, employeeId, status, id])
+}
+
+model TrainingCourse {
+  id             String   @id @default(uuid())
+  organizationId String
+  code           String
+  title          String
+  description    String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions       TrainingSession[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, active, id])
+}
+
+model TrainingSession {
+  id             String                @id @default(uuid())
+  organizationId String
+  courseId       String
+  startsAt       DateTime
+  endsAt         DateTime
+  capacity       Int?
+  status         TrainingSessionStatus @default(PLANNED)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  course         TrainingCourse       @relation(fields: [organizationId, courseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  enrollments    TrainingEnrollment[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, startsAt, status, id])
+}
+
+model TrainingEnrollment {
+  id             String                   @id @default(uuid())
+  organizationId String
+  sessionId      String
+  employeeId     String
+  status         TrainingEnrollmentStatus @default(REGISTERED)
+  enrolledAt     DateTime                 @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session        TrainingSession          @relation(fields: [organizationId, sessionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee                 @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, sessionId, employeeId])
+  @@index([organizationId, employeeId, status, id])
+}
+
+model ExternalIdentity {
+  id          String        @id @default(uuid())
+  issuer      String
+  subject     String
+  kind        PrincipalKind
+  active      Boolean       @default(true)
+  memberships Membership[]
+
+  @@unique([issuer, subject])
+}
+
+model Membership {
+  id                String               @id @default(uuid())
+  identityId        String
+  organizationId    String
+  employeeId        String?
+  active            Boolean              @default(false)
+  allEstablishments Boolean              @default(false)
+  permissions       String[]             @default([])
+  identity          ExternalIdentity     @relation(fields: [identityId], references: [id])
+  organization      Organization         @relation(fields: [organizationId], references: [id])
+  employee          Employee?            @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  grants            EstablishmentGrant[]
+  receipts          CreationReceipt[]
+
+  @@unique([organizationId, identityId])
+  @@unique([organizationId, id])
+  @@unique([organizationId, employeeId])
+}
+
+model EstablishmentGrant {
+  organizationId  String
+  membershipId    String
+  establishmentId String
+  membership      Membership    @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  establishment   Establishment @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, membershipId, establishmentId])
+}
+
+model CreationReceipt {
+  organizationId String
+  membershipId   String
+  operation      String
+  key            String
+  requestHash    String
+  resourceId     String
+  createdAt      DateTime   @default(now())
+  membership     Membership @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, membershipId, operation, key])
+}
+
+model AuditEvent {
+  id             String        @id @default(uuid())
+  organizationId String
+  actorIssuer    String
+  actorSubject   String
+  actorKind      PrincipalKind
+  action         String
+  resourceType   String
+  resourceId     String?
+  outcome        AuditOutcome  @default(SUCCEEDED)
+  correlationId  String
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, resourceType, resourceId, createdAt])
+  @@index([actorIssuer, actorSubject, createdAt])
+}
+
+model OutboxEvent {
+  id             String        @id @default(uuid())
+  organizationId String
+  eventType      String
+  aggregateType  String
+  aggregateId    String?
+  payload        Json
+  status         OutboxStatus  @default(PENDING)
+  attempts       Int           @default(0)
+  nextAttemptAt  DateTime      @default(now())
+  lockedAt       DateTime?
+  deliveredAt    DateTime?
+  lastError      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, createdAt])
+}
+
+model JobRequisition {
+  id             String            @id @default(uuid())
+  organizationId String
+  title          String
+  description    String?
+  departmentId   String?
+  positionId     String?
+  status         RequisitionStatus @default(DRAFT)
+  openedAt       DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  applications   Application[]
+
+  @@index([organizationId, status, id])
+}
+
+model Candidate {
+  id             String            @id @default(uuid())
+  organizationId String
+  firstName      String
+  lastName       String
+  email          String
+  phone          String?
+  source         String?
+  status         CandidateStatus   @default(ACTIVE)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  archivedAt     DateTime?
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  applications   Application[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId, status, id])
+}
+
+model Application {
+  id             String            @id @default(uuid())
+  organizationId String
+  requisitionId  String
+  candidateId    String
+  status         ApplicationStatus @default(APPLIED)
+  notes          String?
+  appliedAt      DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requisition    JobRequisition   @relation(fields: [requisitionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  candidate      Candidate        @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, requisitionId, candidateId])
+  @@index([organizationId, status, id])
+  @@index([organizationId, candidateId, id])
+}
+
+model OnboardingCase {
+  id             String            @id @default(uuid())
+  organizationId String
+  employeeId     String
+  status         OnboardingStatus  @default(NOT_STARTED)
+  startDate      DateTime?         @db.Date
+  dueDate        DateTime?         @db.Date
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee          @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  tasks          OnboardingTask[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, employeeId, status, id])
+}
+
+model OnboardingTask {
+  id               String               @id @default(uuid())
+  organizationId   String
+  onboardingCaseId String
+  title            String
+  description      String?
+  status           OnboardingTaskStatus @default(TODO)
+  dueDate          DateTime?            @db.Date
+  completedAt      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  organization     Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  onboardingCase   OnboardingCase       @relation(fields: [organizationId, onboardingCaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, onboardingCaseId, id])
+  @@index([organizationId, status, id])
+}
+
+model EmployeeDocument {
+  id             String                 @id @default(uuid())
+  organizationId String
+  employeeId     String
+  type           EmployeeDocumentType
+  name           String
+  storageKey     String
+  contentType    String
+  sizeBytes      Int
+  checksum       String
+  status         EmployeeDocumentStatus @default(UPLOADED)
+  expiresAt      DateTime?              @db.Date
+  verifiedAt     DateTime?
+  notes          String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  deletedAt      DateTime?
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee               @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  leaveRequests  LeaveRequest[]
+
+  @@index([organizationId, employeeId, status, id])
+  @@index([organizationId, expiresAt])
+}
+
+model OffboardingCase {
+  id             String            @id @default(uuid())
+  organizationId String
+  employeeId     String
+  reason         String
+  status         OnboardingStatus  @default(NOT_STARTED)
+  startDate      DateTime?         @db.Date
+  dueDate        DateTime?         @db.Date
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee          @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  tasks          OffboardingTask[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, employeeId, status, id])
+}
+
+model OffboardingTask {
+  id                String               @id @default(uuid())
+  organizationId    String
+  offboardingCaseId String
+  title             String
+  description       String?
+  status            OnboardingTaskStatus @default(TODO)
+  dueDate           DateTime?            @db.Date
+  completedAt       DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  organization      Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  offboardingCase   OffboardingCase      @relation(fields: [organizationId, offboardingCaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, offboardingCaseId, id])
+  @@index([organizationId, status, id])
+}
+
+model TimeEntry {
+  id             String          @id @default(uuid())
+  organizationId String
+  employeeId     String
+  workDate       DateTime        @db.Date
+  startAt        DateTime
+  endAt          DateTime
+  kind           TimeEntryKind   @default(REGULAR)
+  status         TimeEntryStatus @default(DRAFT)
+  note           String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee        @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, workDate, id])
+  @@index([organizationId, status, workDate])
+}
+
+model LeavePolicy {
+  id             String        @id @default(uuid())
+  organizationId String
+  name           String
+  type           LeaveType
+  annualDays     Int
+  accrualEnabled Boolean       @default(false)
+  carryOverLimit Int           @default(0)
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  balances       LeaveBalance[]
+  accrualRuns    LeaveAccrualRun[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, type, active])
+}
+
+model LeaveBalance {
+  id             String        @id @default(uuid())
+  organizationId String
+  employeeId     String
+  policyId       String
+  year           Int
+  allocatedDays  Int
+  carriedDays    Int           @default(0)
+  usedDays       Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee      @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  policy         LeavePolicy   @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, policyId, year])
+  @@index([organizationId, employeeId, year])
+}
+
+model LeaveAccrualRun {
+  id             String      @id @default(uuid())
+  organizationId String
+  policyId       String
+  year           Int
+  createdCount   Int         @default(0)
+  skippedCount   Int         @default(0)
+  createdAt      DateTime    @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  policy         LeavePolicy @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, policyId, year])
+  @@index([organizationId, year])
+}
+
 model Employee {
-  id              String       @id @default(uuid())
+  id              String         @id @default(uuid())
   organizationId  String
   establishmentId String?
   employeeNumber  String
@@ -16,101 +783,178 @@ model Employee {
   lastName        String
   email           String?
   phone           String?
-  birthDate       DateTime?
+  birthDate       DateTime?      @db.Date
   status          EmployeeStatus @default(ACTIVE)
   departmentId    String?
   positionId      String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  archivedAt      DateTime?
   contracts       Contract[]
   attendances     Attendance[]
   leaveRequests   LeaveRequest[]
   dependents      Dependent[]
-  externalIdentities ExternalIdentity[]
-  department      Department?  @relation(fields: [departmentId], references: [id])
-  position        Position?    @relation(fields: [positionId], references: [id])
+  onboardingCases OnboardingCase[]
+  documents        EmployeeDocument[]
+  offboardingCases OffboardingCase[]
+  timeEntries      TimeEntry[]
+  leaveBalances    LeaveBalance[]
+  scheduleAssignments WorkScheduleAssignment[]
+  teleworkDeclarations TeleworkDeclaration[]
+  shiftAssignments WorkShiftAssignment[]
+  performanceGoals PerformanceGoal[]
+  performanceReviews PerformanceReview[]
+  trainingEnrollments TrainingEnrollment[]
+  membership      Membership?
+  organization    Organization   @relation(fields: [organizationId], references: [id])
+  establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  department      Department?    @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  position        Position?      @relation(fields: [organizationId, positionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
   @@unique([organizationId, employeeNumber])
+  @@index([organizationId, establishmentId, id])
 }
 
 model Department {
-  id        String     @id @default(uuid())
+  id             String       @id @default(uuid())
   organizationId String
-  name      String
-  createdAt DateTime   @default(now())
-  employees Employee[]
+  name           String
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  employees      Employee[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
   @@unique([organizationId, name])
 }
 
 model Position {
-  id        String     @id @default(uuid())
+  id             String       @id @default(uuid())
   organizationId String
-  name      String
-  createdAt DateTime   @default(now())
-  employees Employee[]
+  name           String
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  employees      Employee[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
   @@unique([organizationId, name])
 }
 
-model ExternalIdentity {
-  id         String   @id @default(uuid())
-  organizationId String
-  provider    String
-  subject     String
-  employeeId  String
-  employee    Employee @relation(fields: [employeeId], references: [id])
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  @@unique([organizationId, provider, subject])
-  @@unique([organizationId, provider, employeeId])
-}
-
 model Contract {
-  id         String       @id @default(uuid())
-  employeeId String
-  type       ContractType
-  startDate  DateTime
-  endDate    DateTime?
-  status     ContractStatus @default(ACTIVE)
-  employee   Employee     @relation(fields: [employeeId], references: [id])
+  id             String         @id @default(uuid())
+  employeeId     String
+  type           ContractType
+  startDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date
+  status         ContractStatus @default(ACTIVE)
+  organizationId String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  employee       Employee       @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId])
 }
 
 model Attendance {
-  id         String     @id @default(uuid())
-  employeeId String
-  date       DateTime
-  checkIn    DateTime?
-  checkOut   DateTime?
-  status     AttendanceStatus
-  note       String?
-  employee   Employee   @relation(fields: [employeeId], references: [id])
+  id             String           @id @default(uuid())
+  employeeId     String
+  date           DateTime         @db.Date
+  checkIn        DateTime?
+  checkOut       DateTime?
+  status         AttendanceStatus
+  note           String?
+  organizationId String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
+  employee       Employee         @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
   @@unique([employeeId, date])
+  @@index([organizationId, employeeId])
 }
 
 model LeaveRequest {
-  id         String       @id @default(uuid())
-  employeeId String
-  type       LeaveType
-  startDate  DateTime
-  endDate    DateTime
-  reason     String?
-  status     LeaveStatus   @default(PENDING)
-  employee   Employee      @relation(fields: [employeeId], references: [id])
+  id             String      @id @default(uuid())
+  employeeId     String
+  type           LeaveType
+  startDate      DateTime    @db.Date
+  endDate        DateTime    @db.Date
+  reason         String?
+  status         LeaveStatus @default(PENDING)
+  organizationId String
+  holidayCalendarId String?
+  supportingDocumentId String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  employee       Employee    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  holidayCalendar HolidayCalendar? @relation(fields: [holidayCalendarId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supportingDocument EmployeeDocument? @relation(fields: [supportingDocumentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId])
 }
 
 model Dependent {
-  id         String       @id @default(uuid())
-  employeeId String
-  firstName  String
-  lastName   String
-  relation   DependentRelation
-  birthDate  DateTime?
-  isEligible Boolean      @default(true)
-  employee   Employee    @relation(fields: [employeeId], references: [id])
+  id             String            @id @default(uuid())
+  employeeId     String
+  firstName      String
+  lastName       String
+  relation       DependentRelation
+  birthDate      DateTime?         @db.Date
+  isEligible     Boolean           @default(true)
+  organizationId String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  deletedAt      DateTime?
+  employee       Employee          @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId])
 }
 
-enum EmployeeStatus { ACTIVE INACTIVE SUSPENDED }
-enum ContractType { PERMANENT FIXED_TERM INTERNSHIP OTHER }
-enum ContractStatus { ACTIVE EXPIRED TERMINATED }
-enum AttendanceStatus { PRESENT ABSENT LATE EXCUSED }
-enum LeaveType { ANNUAL SICK FAMILY MATERNITY OTHER }
-enum LeaveStatus { PENDING APPROVED REJECTED CANCELLED }
-enum DependentRelation { SPOUSE CHILD OTHER }
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum ContractType {
+  PERMANENT
+  FIXED_TERM
+  INTERNSHIP
+  OTHER
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  FAMILY
+  MATERNITY
+  OTHER
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum DependentRelation {
+  SPOUSE
+  CHILD
+  OTHER
+}

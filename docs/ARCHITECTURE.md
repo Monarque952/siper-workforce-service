@@ -13,6 +13,21 @@ SIPER is an independent workforce-management service. The future host product sh
 - Dependents: spouse, children and other declared dependents.
 - Reporting: read-only administrative summaries.
 
+## Expansion bounded contexts
+
+The planned SIRH expansion is documented phase by phase in [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md). The service remains a modular monolith while these contexts are introduced:
+
+- Platform: audit, outbox events, workflows, notifications, files and asynchronous jobs.
+- Recruiting: requisitions, candidates, applications, interviews and offers.
+- Employee lifecycle: onboarding, offboarding, tasks and documents.
+- Time and leave: calendars, schedules, shifts, timesheets, overtime, policies and entitlements.
+- Compensation and payroll: effective-dated compensation and jurisdiction-specific payroll adapters.
+- Talent: performance, goals, feedback, training and certifications.
+- Expenses and planning: missions, reimbursements, headcount, budgets and succession.
+- Integrations and compliance: imports, exports, webhooks, retention and reporting.
+
+These contexts share the tenant boundary, local authorization, transaction and delivery controls. They do not access Monarque Auth's database.
+
 ## Integration principles
 
 1. Keep the service independent from any client product.

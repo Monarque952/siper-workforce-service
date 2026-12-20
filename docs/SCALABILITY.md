@@ -12,7 +12,7 @@ This is enough for the academic prototype and keeps operations understandable.
 
 ## Growth path
 
-1. Add database migrations, indexes and API contract tests.
+1. Extend the initial migration and indexes as modules grow. Add API contract tests.
 2. Add horizontal API replicas behind a reverse proxy.
 3. Add a managed PostgreSQL deployment with backups and connection pooling.
 4. Move report generation to asynchronous jobs when reports become expensive.

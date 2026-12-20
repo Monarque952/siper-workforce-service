@@ -1,0 +1,63 @@
+name: SIPER CI
+
+on:
+  push:
+    branches: [main, "monarque/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: siper-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate API and persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: siper
+          POSTGRES_PASSWORD: siper
+          POSTGRES_DB: siper
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U siper -d siper"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.x
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npm run db:generate
+      - name: Verify PostgreSQL migrations
+        env:
+          DATABASE_URL: postgresql://siper:siper@localhost:5432/siper
+        run: npm run db:deploy
+      - name: Check TypeScript
+        run: npm run lint
+      - name: Build API
+        run: npm run build
+      - name: Validate OpenAPI contract
+        run: npm run api:lint
+      - name: Run synthetic authorization smoke checks
+        run: npm run ci:smoke
+      - name: Verify Auth token contract
+        run: npm run test:auth-contract
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --omit=peer --omit=optional --audit-level=high
