@@ -45,6 +45,8 @@ model Organization {
   trainingEnrollments TrainingEnrollment[]
   trainingCertifications TrainingCertification[]
   trainingCertificationRenewals TrainingCertificationRenewal[]
+  expenseReports ExpenseReport[]
+  expenseItems ExpenseItem[]
 }
 
 model Establishment {
@@ -195,6 +197,15 @@ enum TrainingCertificationStatus {
   ACTIVE
   EXPIRED
   REVOKED
+}
+
+enum ExpenseReportStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  REIMBURSED
+  CANCELLED
 }
 
 model HolidayCalendar {
@@ -491,6 +502,44 @@ model TrainingCertificationRenewal {
 
   @@unique([organizationId, certificationId, issuedAt])
   @@index([organizationId, certificationId, issuedAt])
+}
+
+model ExpenseReport {
+  id             String             @id @default(uuid())
+  organizationId String
+  employeeId     String
+  title          String
+  currency       String             @default("EUR")
+  status         ExpenseReportStatus @default(DRAFT)
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  reimbursedAt   DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee           @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  items          ExpenseItem[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, employeeId, status, id])
+}
+
+model ExpenseItem {
+  id             String       @id @default(uuid())
+  organizationId String
+  reportId       String
+  category       String
+  description    String?
+  merchant       String?
+  amountMinor    Int
+  incurredOn     DateTime     @db.Date
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  report         ExpenseReport @relation(fields: [organizationId, reportId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, reportId, incurredOn, id])
 }
 
 model ExternalIdentity {
@@ -849,6 +898,7 @@ model Employee {
   performanceReviews PerformanceReview[]
   trainingEnrollments TrainingEnrollment[]
   trainingCertifications TrainingCertification[]
+  expenseReports ExpenseReport[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
