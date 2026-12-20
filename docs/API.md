@@ -89,6 +89,10 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /expense-reports/{id} | One expense report | — | Submit, approve, reject or reimburse | Cancel |
 | /expense-reports/{id}/items | Report line items | Add an item | — | — |
 | /expense-reports/{id}/items/{itemId} | One expense item | — | Update item | Delete |
+| /workforce-plans | Workforce plans | Create a plan | — | Archive |
+| /workforce-plans/{id} | One workforce plan | — | Approve or archive | Archive |
+| /workforce-plans/{id}/openings | Planned positions | Create an opening | — | — |
+| /workforce-plans/{id}/openings/{openingId} | One planned position | — | Fill or cancel | Cancel |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -122,6 +126,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - Training uses `hr:training:read/write`. Courses are deactivated rather than removed. Sessions transition `PLANNED → OPEN → COMPLETED/CANCELLED`; open sessions enforce capacity. Enrollments transition `REGISTERED → COMPLETED/CANCELLED`, and completed enrollments are immutable.
 - Certifications use `hr:training:read/write`. A certification transitions `ACTIVE/EXPIRED → ACTIVE/EXPIRED/REVOKED`; revocation is terminal. Renewals are idempotent, reactivate the certification and remain immutable as an auditable history.
 - Expenses use `hr:expenses:read/write`. Reports require at least one item before submission and transition `DRAFT → SUBMITTED → APPROVED → REIMBURSED`; rejection can return a report to draft, while approved/reimbursed reports are immutable.
+- Workforce planning uses `hr:planning:read/write`. A plan transitions `DRAFT → APPROVED → ARCHIVED`; approved plans are immutable. Openings transition `OPEN → FILLED/CANCELLED` and are scoped to their plan.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

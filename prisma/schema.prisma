@@ -47,6 +47,8 @@ model Organization {
   trainingCertificationRenewals TrainingCertificationRenewal[]
   expenseReports ExpenseReport[]
   expenseItems ExpenseItem[]
+  workforcePlans WorkforcePlan[]
+  workforceOpenings WorkforceOpening[]
 }
 
 model Establishment {
@@ -205,6 +207,18 @@ enum ExpenseReportStatus {
   APPROVED
   REJECTED
   REIMBURSED
+  CANCELLED
+}
+
+enum WorkforcePlanStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+enum WorkforceOpeningStatus {
+  OPEN
+  FILLED
   CANCELLED
 }
 
@@ -540,6 +554,40 @@ model ExpenseItem {
 
   @@unique([organizationId, id])
   @@index([organizationId, reportId, incurredOn, id])
+}
+
+model WorkforcePlan {
+  id               String             @id @default(uuid())
+  organizationId   String
+  year             Int
+  budgetMinor      Int
+  plannedHeadcount Int
+  status           WorkforcePlanStatus @default(DRAFT)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  openings         WorkforceOpening[]
+
+  @@unique([organizationId, year])
+  @@unique([organizationId, id])
+  @@index([organizationId, status, year])
+}
+
+model WorkforceOpening {
+  id             String                @id @default(uuid())
+  organizationId String
+  planId         String
+  title          String
+  departmentName String?
+  targetDate     DateTime?             @db.Date
+  status         WorkforceOpeningStatus @default(OPEN)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan           WorkforcePlan         @relation(fields: [organizationId, planId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, planId, status, targetDate, id])
 }
 
 model ExternalIdentity {
