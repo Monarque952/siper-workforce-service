@@ -4,11 +4,11 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 ## Current state
 
-**Overall product progress: 100%**
+**Current API baseline progress: 100%**
 
 **First API delivery: 100%**
 
-**Expanded SIRH roadmap: Phase 0 in progress**
+**Expanded SIRH roadmap: approximately 60% of the functional core**
 
 | Area | Weight | Completion | Contribution | Evidence |
 |---|---:|---:|---:|---|
@@ -24,6 +24,8 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
 
+The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance and the training core are delivered incrementally; payroll, expenses, workforce planning, certifications, workflow automation, bulk integrations and webhooks remain to be built or gated by business decisions.
+
 ## Delivered in PR #1
 
 - organization-scoped Prisma schema and initial migration;
@@ -34,6 +36,8 @@ The percentages below use a fixed product weighting. They describe implementatio
 - synthetic PGlite demo with operator, reader and service fixtures;
 - GitHub Actions validation on push and pull request;
 - tag-triggered release artifact packaging.
+- performance goals and review lifecycle with scoped feedback.
+- training course catalog, sessions, capacity and enrollment lifecycle.
 - organization membership administration with local revocation.
 - contract creation, listing and lifecycle status updates.
 - attendance creation, date filtering and corrections.
@@ -46,10 +50,10 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 ## Next increments
 
-1. Begin Phase 0 platform foundations from [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
-2. Qualify the live Monarque Auth contract and operational readiness in parallel.
-3. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
+1. Add training certifications and renewals.
+2. Deliver expenses and workforce planning cores.
+3. Add workflow/notification, bulk import/export and webhook foundations.
+4. Qualify the live Monarque Auth contract and operational readiness in parallel.
+5. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
 
-The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.
-
-The first Phase 0 increment is now delivered locally: successful business mutations write an append-only `AuditEvent` and a transactional `OutboxEvent` in the same database transaction. Workflow, notification, document, asynchronous job and integration delivery remains to be implemented in subsequent increments.
+The delivered result is merged to `main` and validated in GitHub Actions. Functional completeness is separate from live Monarque Auth qualification, deployment, secrets, backups, observability, retention and incident procedures.
