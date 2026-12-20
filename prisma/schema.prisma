@@ -22,6 +22,7 @@ model Establishment {
   id             String               @id @default(uuid())
   organizationId String
   name           String
+  active         Boolean              @default(true)
   organization   Organization         @relation(fields: [organizationId], references: [id])
   employees      Employee[]
   grants         EstablishmentGrant[]
@@ -103,6 +104,7 @@ model Employee {
   positionId      String?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
+  archivedAt      DateTime?
   contracts       Contract[]
   attendances     Attendance[]
   leaveRequests   LeaveRequest[]
@@ -122,6 +124,7 @@ model Department {
   id             String       @id @default(uuid())
   organizationId String
   name           String
+  active         Boolean      @default(true)
   createdAt      DateTime     @default(now())
   employees      Employee[]
   organization   Organization @relation(fields: [organizationId], references: [id])
@@ -134,6 +137,7 @@ model Position {
   id             String       @id @default(uuid())
   organizationId String
   name           String
+  active         Boolean      @default(true)
   createdAt      DateTime     @default(now())
   employees      Employee[]
   organization   Organization @relation(fields: [organizationId], references: [id])
@@ -168,6 +172,7 @@ model Attendance {
   organizationId String
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
   employee       Employee         @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([employeeId, date])
@@ -201,6 +206,7 @@ model Dependent {
   organizationId String
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
+  deletedAt      DateTime?
   employee       Employee          @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, employeeId])

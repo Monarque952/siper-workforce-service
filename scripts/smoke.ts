@@ -138,10 +138,10 @@ try {
   const contractItems = await contractList.json() as { items: Array<{ id: string; status: string; startDate: string }> };
   assert.equal(contractItems.items.find(item => item.id === contract.id)?.startDate, "2026-01-01");
   const contractUpdated = await fetch(`${demo.url}/api/v1/contracts/${contract.id}`, {
-    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "TERMINATED", endDate: "2026-06-30" })
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "EXPIRED", endDate: "2026-06-30" })
   });
   assert.equal(contractUpdated.status, 200);
-  assert.equal((await contractUpdated.json() as { status: string }).status, "TERMINATED");
+  assert.equal((await contractUpdated.json() as { status: string }).status, "EXPIRED");
 
   const attendancePayload = { employeeId: visibleBody.items[0]!.id, date: "2026-02-01", status: "PRESENT", checkIn: "2026-02-01T08:00:00.000Z", checkOut: "2026-02-01T16:00:00.000Z" };
   const attendanceKey = `attendance-${startedAt}`;
@@ -285,6 +285,72 @@ try {
   });
   assert.equal(activated.status, 200);
   assert.equal((await activated.json() as { active: boolean }).active, true);
+
+  const deletedAttendance = await fetch(`${demo.url}/api/v1/attendance/${attendance.id}`, {
+    method: "DELETE", headers: headers(demo.operator, demo.organizationId)
+  });
+  assert.equal(deletedAttendance.status, 200);
+  assert.ok((await deletedAttendance.json() as { deletedAt: string | null }).deletedAt);
+  const attendanceAfterDelete = await fetch(`${demo.url}/api/v1/attendance?dateFrom=2026-02-01&dateTo=2026-02-01`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(attendanceAfterDelete.status, 200);
+  assert.equal((await attendanceAfterDelete.json() as { items: Array<{ id: string }> }).items.some(item => item.id === attendance.id), false);
+  const repeatedAttendanceDelete = await fetch(`${demo.url}/api/v1/attendance/${attendance.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(repeatedAttendanceDelete.status, 409);
+
+  const deletedLeave = await fetch(`${demo.url}/api/v1/leave-requests/${leave.id}`, {
+    method: "DELETE", headers: headers(demo.operator, demo.organizationId)
+  });
+  assert.equal(deletedLeave.status, 200);
+  assert.equal((await deletedLeave.json() as { status: string }).status, "CANCELLED");
+
+  const deletedDependent = await fetch(`${demo.url}/api/v1/dependents/${dependent.id}`, {
+    method: "DELETE", headers: headers(demo.operator, demo.organizationId)
+  });
+  assert.equal(deletedDependent.status, 200);
+  assert.ok((await deletedDependent.json() as { deletedAt: string | null }).deletedAt);
+  const dependentAfterDelete = await fetch(`${demo.url}/api/v1/dependents?employeeId=${dependentPayload.employeeId}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(dependentAfterDelete.status, 200);
+  assert.equal((await dependentAfterDelete.json() as { items: Array<{ id: string }> }).items.some(item => item.id === dependent.id), false);
+
+  const deletedContract = await fetch(`${demo.url}/api/v1/contracts/${contract.id}`, {
+    method: "DELETE", headers: headers(demo.operator, demo.organizationId)
+  });
+  assert.equal(deletedContract.status, 200);
+  assert.equal((await deletedContract.json() as { status: string }).status, "TERMINATED");
+  const repeatedContractDelete = await fetch(`${demo.url}/api/v1/contracts/${contract.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(repeatedContractDelete.status, 409);
+
+  const deletedEmployee = await fetch(`${demo.url}/api/v1/employees/${createdBody.id}`, {
+    method: "DELETE", headers: headers(demo.operator, demo.organizationId)
+  });
+  assert.equal(deletedEmployee.status, 200);
+  const deletedEmployeeBody = await deletedEmployee.json() as { status: string; archivedAt: string | null };
+  assert.equal(deletedEmployeeBody.status, "INACTIVE");
+  assert.ok(deletedEmployeeBody.archivedAt);
+  const employeesAfterDelete = await fetch(`${demo.url}/api/v1/employees?establishmentId=${demo.south}`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(employeesAfterDelete.status, 200);
+  assert.equal((await employeesAfterDelete.json() as { items: Array<{ id: string }> }).items.some(item => item.id === createdBody.id), false);
+
+  const deletedMembership = await fetch(`${demo.url}/api/v1/memberships/${membership.id}`, {
+    method: "DELETE", headers: headers(demo.operator, demo.organizationId)
+  });
+  assert.equal(deletedMembership.status, 200);
+  assert.equal((await deletedMembership.json() as { active: boolean }).active, false);
+  const repeatedMembershipDelete = await fetch(`${demo.url}/api/v1/memberships/${membership.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(repeatedMembershipDelete.status, 409);
+
+  for (const [kind, resourceId] of [["establishments", demo.south], ["departments", demo.departmentId], ["positions", demo.positionId]] as const) {
+    const deletedCatalog = await fetch(`${demo.url}/api/v1/${kind}/${resourceId}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+    assert.equal(deletedCatalog.status, 200);
+    assert.equal((await deletedCatalog.json() as { active: boolean }).active, false);
+    const catalogAfterDelete = await fetch(`${demo.url}/api/v1/${kind}`, { headers: headers(demo.operator, demo.organizationId) });
+    assert.equal(catalogAfterDelete.status, 200);
+    assert.equal((await catalogAfterDelete.json() as { items: Array<{ id: string }> }).items.some(item => item.id === resourceId), false);
+  }
+
+  const deletedOrganization = await fetch(`${demo.url}/api/v1/organization`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(deletedOrganization.status, 200);
+  assert.equal((await deletedOrganization.json() as { active: boolean }).active, false);
   console.log("SIPER smoke checks passed");
 } finally {
   stop();

@@ -8,8 +8,10 @@ type Db = Prisma.TransactionClient;
 export const id = z.string().uuid();
 const name = z.string().trim().min(1).max(120).regex(/^[^\u0000-\u001f\u007f]+$/);
 export const namedRecord = z.object({ name }).strict();
-export const namedRecordPatch = z.object({ name }).strict();
-export const organizationPatch = namedRecordPatch;
+export const namedRecordPatch = z.object({ name: name.optional(), active: z.boolean().optional() }).strict()
+  .refine(value => Object.keys(value).length > 0, "At least one field is required");
+export const organizationPatch = z.object({ name: name.optional(), active: z.boolean().optional() }).strict()
+  .refine(value => Object.keys(value).length > 0, "At least one field is required");
 const employeeStatus = z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]);
 const email = z.string().trim().email().max(320);
 const phone = z.string().trim().min(1).max(40).regex(/^[+0-9()./ -]+$/);
@@ -173,7 +175,7 @@ const directoryFields = {
   establishmentId: true, departmentId: true, positionId: true
 } as const;
 const employeeDetailFields = {
-  ...directoryFields, email: true, phone: true, birthDate: true, createdAt: true, updatedAt: true
+  ...directoryFields, email: true, phone: true, birthDate: true, createdAt: true, updatedAt: true, archivedAt: true
 } as const;
 
 export async function employees(db: Db, access: Access, query: z.infer<typeof employeePage>) {
@@ -181,7 +183,7 @@ export async function employees(db: Db, access: Access, query: z.infer<typeof em
   const rows = await db.employee.findMany({
     ...options, select: directoryFields,
     where: { ...where, organizationId: access.organizationId,
-      establishmentId: scopedEstablishments(access, query.establishmentId) }
+      establishmentId: scopedEstablishments(access, query.establishmentId), archivedAt: null }
   });
   return result(rows, query.limit);
 }
@@ -199,11 +201,11 @@ export async function employee(db: Db, access: Access, employeeId: string) {
 async function validateEmployeeReferences(db: Db, organizationId: string,
   departmentId: string | null | undefined, positionId: string | null | undefined) {
   if (departmentId !== undefined) {
-    const department = departmentId === null ? null : await db.department.findFirst({ where: { id: departmentId, organizationId }, select: { id: true } });
+    const department = departmentId === null ? null : await db.department.findFirst({ where: { id: departmentId, organizationId, active: true }, select: { id: true } });
     if (departmentId !== null && !department) throw new ApiError(422, "invalid_reference");
   }
   if (positionId !== undefined) {
-    const position = positionId === null ? null : await db.position.findFirst({ where: { id: positionId, organizationId }, select: { id: true } });
+    const position = positionId === null ? null : await db.position.findFirst({ where: { id: positionId, organizationId, active: true }, select: { id: true } });
     if (positionId !== null && !position) throw new ApiError(422, "invalid_reference");
   }
 }
@@ -229,7 +231,8 @@ export async function updateEmployee(db: Db, access: Access, employeeId: string,
       email: input.email === undefined ? undefined : input.email,
       phone: input.phone === undefined ? undefined : input.phone,
       birthDate: input.birthDate === undefined ? undefined : input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null,
-      status: input.status
+      status: input.status,
+      archivedAt: input.status === "ACTIVE" ? null : undefined
     },
     select: employeeDetailFields
   });
@@ -241,8 +244,8 @@ export type Catalog = "establishments" | "departments" | "positions";
 export async function catalog(db: Db, access: Access, kind: Catalog, query: z.infer<typeof page>) {
   const { where, ...options } = paging(query);
   const args = {
-    ...options, select: { id: true, name: true } as const,
-    where: { ...where, organizationId: access.organizationId }
+    ...options, select: { id: true, name: true, active: true } as const,
+    where: { ...where, organizationId: access.organizationId, active: true }
   };
   if (kind === "establishments") {
     const rows = await db.establishment.findMany({
@@ -259,16 +262,17 @@ export async function updateCatalogEntry(db: Db, access: Access, kind: Catalog, 
   organizationAdmin(access);
   const where = { id: entryId, organizationId: access.organizationId };
   const current = kind === "establishments"
-    ? await db.establishment.findFirst({ where, select: { id: true } })
+    ? await db.establishment.findFirst({ where, select: { id: true, active: true } })
     : kind === "departments"
-      ? await db.department.findFirst({ where, select: { id: true } })
-      : await db.position.findFirst({ where, select: { id: true } });
+      ? await db.department.findFirst({ where, select: { id: true, active: true } })
+      : await db.position.findFirst({ where, select: { id: true, active: true } });
   if (!current) throw new ApiError(404, "not_found");
+  if (input.name === undefined && input.active === undefined) throw new ApiError(400, "invalid_request");
   const row = kind === "establishments"
-    ? await db.establishment.update({ where: { id: entryId }, data: { name: input.name }, select: { id: true, name: true } })
+    ? await db.establishment.update({ where: { id: entryId }, data: { name: input.name, active: input.active }, select: { id: true, name: true, active: true } })
     : kind === "departments"
-      ? await db.department.update({ where: { id: entryId }, data: { name: input.name }, select: { id: true, name: true } })
-      : await db.position.update({ where: { id: entryId }, data: { name: input.name }, select: { id: true, name: true } });
+      ? await db.department.update({ where: { id: entryId }, data: { name: input.name, active: input.active }, select: { id: true, name: true, active: true } })
+      : await db.position.update({ where: { id: entryId }, data: { name: input.name, active: input.active }, select: { id: true, name: true, active: true } });
   return row;
 }
 
@@ -277,10 +281,10 @@ export async function catalogEntry(db: Db, access: Access, kind: Catalog, entryI
     ? { id: entryId, organizationId: access.organizationId, AND: { id: scopedEstablishments(access) } }
     : { id: entryId, organizationId: access.organizationId };
   const row = kind === "establishments"
-    ? await db.establishment.findFirst({ where, select: { id: true, name: true } })
+    ? await db.establishment.findFirst({ where, select: { id: true, name: true, active: true } })
     : kind === "departments"
-      ? await db.department.findFirst({ where, select: { id: true, name: true } })
-      : await db.position.findFirst({ where, select: { id: true, name: true } });
+      ? await db.department.findFirst({ where, select: { id: true, name: true, active: true } })
+      : await db.position.findFirst({ where, select: { id: true, name: true, active: true } });
   if (!row) throw new ApiError(404, "not_found");
   return row;
 }
@@ -291,7 +295,26 @@ export async function organization(db: Db, access: Access) {
 
 export async function updateOrganization(db: Db, access: Access, input: z.infer<typeof organizationPatch>) {
   organizationAdmin(access);
-  return db.organization.update({ where: { id: access.organizationId }, data: { name: input.name }, select: { id: true, name: true, active: true } });
+  return db.organization.update({ where: { id: access.organizationId }, data: { name: input.name, active: input.active }, select: { id: true, name: true, active: true } });
+}
+
+export async function deleteOrganization(db: Db, access: Access) {
+  organizationAdmin(access);
+  const current = await db.organization.findUnique({ where: { id: access.organizationId }, select: { active: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (!current.active) throw new ApiError(409, "already_deleted");
+  return db.organization.update({ where: { id: access.organizationId }, data: { active: false }, select: { id: true, name: true, active: true } });
+}
+
+export async function deleteCatalogEntry(db: Db, access: Access, kind: Catalog, entryId: string) {
+  organizationAdmin(access);
+  const current = await catalogEntry(db, access, kind, entryId);
+  if (!current.active) throw new ApiError(409, "already_deleted");
+  return kind === "establishments"
+    ? db.establishment.update({ where: { id: entryId }, data: { active: false }, select: { id: true, name: true, active: true } })
+    : kind === "departments"
+      ? db.department.update({ where: { id: entryId }, data: { active: false }, select: { id: true, name: true, active: true } })
+      : db.position.update({ where: { id: entryId }, data: { active: false }, select: { id: true, name: true, active: true } });
 }
 
 // The receipt and the created row share a transaction. Concurrent retries wait on
@@ -318,8 +341,11 @@ async function createOnce(db: Db, access: Access, operation: string, key: string
 
 export function createEmployee(db: Db, access: Access, key: string, input: z.infer<typeof newEmployee>) {
   scopedEstablishments(access, input.establishmentId);
-  return createOnce(db, access, "employees", key, input, resourceId =>
-    db.employee.create({
+  return createOnce(db, access, "employees", key, input, async resourceId => {
+    const establishment = await db.establishment.findFirst({ where: { id: input.establishmentId, organizationId: access.organizationId, active: true }, select: { id: true } });
+    if (!establishment) throw new ApiError(422, "invalid_reference");
+    await validateEmployeeReferences(db, access.organizationId, input.departmentId, input.positionId);
+    return db.employee.create({
       data: {
         id: resourceId, organizationId: access.organizationId, employeeNumber: input.employeeNumber,
         firstName: input.firstName, lastName: input.lastName, establishmentId: input.establishmentId,
@@ -327,7 +353,15 @@ export function createEmployee(db: Db, access: Access, key: string, input: z.inf
         birthDate: input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : undefined
       },
       select: { id: true }
-    }));
+    });
+  });
+}
+
+export async function deleteEmployee(db: Db, access: Access, employeeId: string) {
+  const current = await db.employee.findFirst({ where: { id: employeeId, organizationId: access.organizationId, establishmentId: scopedEstablishments(access) }, select: { id: true, archivedAt: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (current.archivedAt) throw new ApiError(409, "already_deleted");
+  return db.employee.update({ where: { id: employeeId }, data: { status: "INACTIVE", archivedAt: new Date() }, select: employeeDetailFields });
 }
 
 export function createCatalogEntry(db: Db, access: Access, kind: Catalog, key: string,
@@ -437,6 +471,15 @@ export async function updateMembership(db: Db, access: Access, membershipId: str
   return membershipResult(row);
 }
 
+export async function deleteMembership(db: Db, access: Access, membershipId: string) {
+  organizationAdmin(access);
+  const current = await db.membership.findFirst({ where: { id: membershipId, organizationId: access.organizationId }, select: { active: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (!current.active) throw new ApiError(409, "already_deleted");
+  const row = await db.membership.update({ where: { organizationId_id: { organizationId: access.organizationId, id: membershipId } }, data: { active: false }, select: membershipSelect });
+  return membershipResult(row);
+}
+
 const contractSelect = {
   id: true, employeeId: true, type: true, startDate: true, endDate: true, status: true,
   employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
@@ -498,17 +541,25 @@ export async function updateContract(db: Db, access: Access, contractId: string,
   return contractResult(row);
 }
 
+export async function deleteContract(db: Db, access: Access, contractId: string) {
+  const current = await db.contract.findFirst({ where: { id: contractId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { id: true, endDate: true, status: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (current.status === "TERMINATED") throw new ApiError(409, "already_deleted");
+  const row = await db.contract.update({ where: { id: contractId }, data: { status: "TERMINATED", endDate: current.endDate ?? new Date() }, select: contractSelect });
+  return contractResult(row);
+}
+
 const attendanceSelect = {
-  id: true, employeeId: true, date: true, checkIn: true, checkOut: true, status: true, note: true,
+  id: true, employeeId: true, date: true, checkIn: true, checkOut: true, status: true, note: true, deletedAt: true,
   employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
 } as const;
 
-function attendanceResult(row: { id: string; employeeId: string; date: Date; checkIn: Date | null; checkOut: Date | null; status: string; note: string | null; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+function attendanceResult(row: { id: string; employeeId: string; date: Date; checkIn: Date | null; checkOut: Date | null; status: string; note: string | null; deletedAt: Date | null; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
   return {
     id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
     firstName: row.employee.firstName, lastName: row.employee.lastName, establishmentId: row.employee.establishmentId,
     date: row.date.toISOString().slice(0, 10), checkIn: row.checkIn?.toISOString() ?? null,
-    checkOut: row.checkOut?.toISOString() ?? null, status: row.status, note: row.note
+    checkOut: row.checkOut?.toISOString() ?? null, status: row.status, note: row.note, deletedAt: row.deletedAt?.toISOString() ?? null
   };
 }
 
@@ -517,7 +568,7 @@ export async function attendances(db: Db, access: Access, query: z.infer<typeof 
   const rows = await db.attendance.findMany({
     ...options, select: attendanceSelect,
     where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, status: query.status,
-      date: { gte: query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined,
+      deletedAt: null, date: { gte: query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined,
         lte: query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined }, employee: employeeScope(access) }
   });
   return result(rows.map(attendanceResult), query.limit);
@@ -543,8 +594,9 @@ export function createAttendance(db: Db, access: Access, key: string, input: z.i
 
 export async function updateAttendance(db: Db, access: Access, attendanceId: string,
   input: z.infer<typeof attendancePatch>) {
-  const current = await db.attendance.findFirst({ where: { id: attendanceId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { checkIn: true } });
+  const current = await db.attendance.findFirst({ where: { id: attendanceId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { checkIn: true, deletedAt: true } });
   if (!current) throw new ApiError(404, "not_found");
+  if (current.deletedAt) throw new ApiError(409, "already_deleted");
   const nextCheckIn = input.checkIn === undefined ? current.checkIn : input.checkIn ? new Date(input.checkIn) : null;
   const nextCheckOut = input.checkOut === undefined ? undefined : input.checkOut ? new Date(input.checkOut) : null;
   if (nextCheckIn && nextCheckOut && nextCheckOut < nextCheckIn) throw new ApiError(400, "invalid_request");
@@ -554,6 +606,14 @@ export async function updateAttendance(db: Db, access: Access, attendanceId: str
       checkOut: input.checkOut === undefined ? undefined : nextCheckOut, status: input.status,
       note: input.note === undefined ? undefined : input.note }, select: attendanceSelect
   });
+  return attendanceResult(row);
+}
+
+export async function deleteAttendance(db: Db, access: Access, attendanceId: string) {
+  const current = await db.attendance.findFirst({ where: { id: attendanceId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { deletedAt: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (current.deletedAt) throw new ApiError(409, "already_deleted");
+  const row = await db.attendance.update({ where: { id: attendanceId }, data: { deletedAt: new Date() }, select: attendanceSelect });
   return attendanceResult(row);
 }
 
@@ -618,17 +678,22 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   return leaveResult(row);
 }
 
+export async function deleteLeaveRequest(db: Db, access: Access, leaveId: string) {
+  return updateLeaveRequest(db, access, leaveId, { status: "CANCELLED" });
+}
+
 const dependentSelect = {
-  id: true, employeeId: true, firstName: true, lastName: true, relation: true, birthDate: true, isEligible: true,
+  id: true, employeeId: true, firstName: true, lastName: true, relation: true, birthDate: true, isEligible: true, deletedAt: true,
   employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
 } as const;
 
-function dependentResult(row: { id: string; employeeId: string; firstName: string; lastName: string; relation: string; birthDate: Date | null; isEligible: boolean; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+function dependentResult(row: { id: string; employeeId: string; firstName: string; lastName: string; relation: string; birthDate: Date | null; isEligible: boolean; deletedAt: Date | null; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
   return {
     id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
     employeeFirstName: row.employee.firstName, employeeLastName: row.employee.lastName,
     establishmentId: row.employee.establishmentId, firstName: row.firstName, lastName: row.lastName,
-    relation: row.relation, birthDate: row.birthDate?.toISOString().slice(0, 10) ?? null, isEligible: row.isEligible
+    relation: row.relation, birthDate: row.birthDate?.toISOString().slice(0, 10) ?? null, isEligible: row.isEligible,
+    deletedAt: row.deletedAt?.toISOString() ?? null
   };
 }
 
@@ -636,7 +701,7 @@ export async function dependents(db: Db, access: Access, query: z.infer<typeof d
   const { where, ...options } = paging(query);
   const rows = await db.dependent.findMany({
     ...options, select: dependentSelect,
-    where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, employee: employeeScope(access) }
+      where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, deletedAt: null, employee: employeeScope(access) }
   });
   return result(rows.map(dependentResult), query.limit);
 }
@@ -661,8 +726,9 @@ export function createDependent(db: Db, access: Access, key: string, input: z.in
 
 export async function updateDependent(db: Db, access: Access, dependentId: string,
   input: z.infer<typeof dependentPatch>) {
-  const current = await db.dependent.findFirst({ where: { id: dependentId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { id: true } });
+  const current = await db.dependent.findFirst({ where: { id: dependentId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { id: true, deletedAt: true } });
   if (!current) throw new ApiError(404, "not_found");
+  if (current.deletedAt) throw new ApiError(409, "already_deleted");
   const row = await db.dependent.update({
     where: { id: dependentId },
     data: { firstName: input.firstName, lastName: input.lastName, relation: input.relation,
@@ -672,13 +738,21 @@ export async function updateDependent(db: Db, access: Access, dependentId: strin
   return dependentResult(row);
 }
 
+export async function deleteDependent(db: Db, access: Access, dependentId: string) {
+  const current = await db.dependent.findFirst({ where: { id: dependentId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { deletedAt: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (current.deletedAt) throw new ApiError(409, "already_deleted");
+  const row = await db.dependent.update({ where: { id: dependentId }, data: { deletedAt: new Date(), isEligible: false }, select: dependentSelect });
+  return dependentResult(row);
+}
+
 export async function workforceSummary(db: Db, access: Access) {
   const employeeWhere = { organizationId: access.organizationId, establishmentId: scopedEstablishments(access) };
   const [byStatus, activeContracts, pendingLeave, eligibleDependents] = await Promise.all([
     db.employee.groupBy({ by: ["status"], where: employeeWhere, _count: { _all: true } }),
     db.contract.count({ where: { organizationId: access.organizationId, status: "ACTIVE", employee: employeeWhere } }),
     db.leaveRequest.count({ where: { organizationId: access.organizationId, status: "PENDING", employee: employeeWhere } }),
-    db.dependent.count({ where: { organizationId: access.organizationId, isEligible: true, employee: employeeWhere } })
+    db.dependent.count({ where: { organizationId: access.organizationId, isEligible: true, deletedAt: null, employee: employeeWhere } })
   ]);
   const employeesByStatus = Object.fromEntries(byStatus.map(row => [row.status, row._count._all]));
   return {

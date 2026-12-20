@@ -38,9 +38,9 @@ The percentages below use a fixed product weighting. They describe implementatio
 - leave creation, filtered listing and decision transitions.
 - dependent creation, sensitive listing and eligibility updates.
 - scoped workforce summary counts.
-- organization and catalog detail/update operations.
+- organization and catalog detail/update/deactivation operations.
 - employee profile, assignment and status updates.
-- individual detail reads for memberships, contracts, attendance, leave and dependents.
+- individual detail reads and lifecycle deletion for memberships, contracts, attendance, leave and dependents.
 
 ## Next increments
 

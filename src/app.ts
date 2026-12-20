@@ -13,6 +13,8 @@ import {
   namedRecord, namedRecordPatch, newEmployee, employeePatch, organizationPatch, page, type Access,
   updateAttendance, updateContract, updateDependent, updateEmployee, updateLeaveRequest, updateMembership,
   updateCatalogEntry, catalogEntry, organization, updateOrganization, membership, contract, attendance, leaveRequest, dependent,
+  deleteOrganization, deleteCatalogEntry, deleteEmployee, deleteMembership, deleteContract, deleteAttendance,
+  deleteLeaveRequest, deleteDependent,
   workforceSummary
 } from "./workforce.js";
 
@@ -69,12 +71,17 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     app.get<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
       scoped(request, "hr:organization:read", (tx, access) =>
         catalogEntry(tx, access, kind, id.parse(request.params.id))));
+    app.delete<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
+      scoped(request, "hr:organization:write", (tx, access) =>
+        deleteCatalogEntry(tx, access, kind, id.parse(request.params.id))));
   }
 
   app.get("/api/v1/organization", request => scoped(request, "hr:organization:read",
     (tx, access) => organization(tx, access)));
   app.patch("/api/v1/organization", request => scoped(request, "hr:organization:write",
     (tx, access) => updateOrganization(tx, access, organizationPatch.parse(request.body))));
+  app.delete("/api/v1/organization", request => scoped(request, "hr:organization:write",
+    (tx, access) => deleteOrganization(tx, access)));
 
   app.get("/api/v1/employees", request => scoped(request, "hr:employees:read",
     (tx, access) => employees(tx, access, employeePage.parse(request.query))));
@@ -89,6 +96,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
     scoped(request, "hr:employees:write", (tx, access) =>
       updateEmployee(tx, access, id.parse(request.params.id), employeePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
+    scoped(request, "hr:employees:write", (tx, access) =>
+      deleteEmployee(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/memberships", request => scoped(request, "hr:admin",
     (tx, access) => memberships(tx, access, page.parse(request.query))));
   app.post("/api/v1/memberships", async (request, reply) => {
@@ -102,6 +112,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
     scoped(request, "hr:admin", (tx, access) =>
       updateMembership(tx, access, id.parse(request.params.id), membershipPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
+    scoped(request, "hr:admin", (tx, access) =>
+      deleteMembership(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/contracts", request => scoped(request, "hr:contracts:read",
     (tx, access) => contracts(tx, access, contractPage.parse(request.query))));
   app.get<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
@@ -115,6 +128,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
     scoped(request, "hr:contracts:write", (tx, access) =>
       updateContract(tx, access, id.parse(request.params.id), contractPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
+    scoped(request, "hr:contracts:write", (tx, access) =>
+      deleteContract(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/attendance", request => scoped(request, "hr:attendance:read",
     (tx, access) => attendances(tx, access, attendancePage.parse(request.query))));
   app.get<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
@@ -128,6 +144,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
     scoped(request, "hr:attendance:write", (tx, access) =>
       updateAttendance(tx, access, id.parse(request.params.id), attendancePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
+    scoped(request, "hr:attendance:write", (tx, access) =>
+      deleteAttendance(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/leave-requests", request => scoped(request, "hr:leave:read",
     (tx, access) => leaveRequests(tx, access, leavePage.parse(request.query))));
   app.get<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
@@ -141,6 +160,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
     scoped(request, "hr:leave:write", (tx, access) =>
       updateLeaveRequest(tx, access, id.parse(request.params.id), leavePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
+    scoped(request, "hr:leave:write", (tx, access) =>
+      deleteLeaveRequest(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/dependents", request => scoped(request, "hr:dependents:read",
     (tx, access) => dependents(tx, access, dependentPage.parse(request.query))));
   app.get<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
@@ -154,6 +176,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
     scoped(request, "hr:dependents:write", (tx, access) =>
       updateDependent(tx, access, id.parse(request.params.id), dependentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
+    scoped(request, "hr:dependents:write", (tx, access) =>
+      deleteDependent(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/reports/workforce-summary", request => scoped(request, "hr:reports:read",
     (tx, access) => workforceSummary(tx, access)));
   return app;

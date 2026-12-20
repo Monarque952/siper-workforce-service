@@ -6,25 +6,25 @@ The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints.
 
 Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.
 
-| Path under /api/v1 | GET | POST | PATCH |
-|---|---|---|---|
-| /organization | Selected organization | — | Rename |
+| Path under /api/v1 | GET | POST | PATCH | DELETE |
+|---|---|---|---|---|
+| /organization | Selected organization | — | Rename or activate state | Deactivate |
 | /establishments | Allowed establishments | Create an establishment | — |
 | /departments | Organization departments | Create a department | — |
 | /positions | Organization positions | Create a position | — |
-| /establishments/{id}, /departments/{id}, /positions/{id} | — | — | Rename |
+| /establishments/{id}, /departments/{id}, /positions/{id} | One record | — | Rename or activate state | Deactivate |
 | /employees | Visible employees, optionally filtered by establishmentId | Create an active directory record | — |
-| /employees/{id} | Visible employee detail | — | Update profile, assignment or status |
+| /employees/{id} | Visible employee detail | — | Update profile, assignment or status | Archive |
 | /memberships | Organization memberships | Create a membership | — |
-| /memberships/{id} | One membership | — | Update or revoke a membership |
+| /memberships/{id} | One membership | — | Update or revoke a membership | Revoke |
 | /contracts | Visible employment contracts | Create a contract | — |
-| /contracts/{id} | One visible contract | — | Update status or end date |
+| /contracts/{id} | One visible contract | — | Update status or end date | Terminate |
 | /attendance | Visible attendance records | Create an attendance record | — |
-| /attendance/{id} | One visible attendance record | — | Correct an attendance record |
+| /attendance/{id} | One visible attendance record | — | Correct an attendance record | Logical delete |
 | /leave-requests | Visible leave requests | Create a pending leave request | — |
-| /leave-requests/{id} | One visible leave request | — | Decide or cancel a request |
+| /leave-requests/{id} | One visible leave request | — | Decide or cancel a request | Cancel |
 | /dependents | Visible sensitive dependent records | Create a dependent record | — |
-| /dependents/{id} | One visible dependent record | — | Update a dependent record |
+| /dependents/{id} | One visible dependent record | — | Update a dependent record | Logical delete |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -42,7 +42,7 @@ Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on ever
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.
 - PATCH requests require at least one mutable field; an empty object is rejected with 400.
 
-There are deliberately no hard-delete endpoints for HR records. Employee status, membership revocation, contract termination and leave cancellation preserve referential history. Catalog records are rename-only once referenced. Organization creation/provisioning is a platform bootstrap concern and is not exposed through a tenant-selected business route.
+DELETE is lifecycle-aware rather than a blind physical delete. Organizations and catalogs are deactivated, employees are archived as `INACTIVE`, memberships are revoked, contracts are terminated, leave requests are cancelled, and attendance/dependent records receive a logical deletion timestamp. Active collection reads exclude deactivated/archived/logically deleted records while detail reads retain the state for auditability. Organization creation/provisioning is a platform bootstrap concern and is not exposed through a tenant-selected business route.
 
 ## Synthetic walkthrough in PowerShell
 

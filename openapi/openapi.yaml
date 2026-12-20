@@ -89,6 +89,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteOrganization
+      summary: Deactivate the selected organization
+      description: Requires hr:organization:write and organization-wide access. This is a lifecycle deactivation; records are retained and tenant access stops immediately.
+      responses:
+        '200':
+          description: Deactivated organization record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/establishments:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -264,6 +280,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteEstablishment
+      summary: Deactivate an establishment
+      description: Requires hr:organization:write and organization-wide access. The catalog record is retained and excluded from active lists.
+      responses:
+        '200':
+          description: Deactivated establishment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/departments/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -307,6 +339,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDepartment
+      summary: Deactivate a department
+      description: Requires hr:organization:write and organization-wide access. The catalog record is retained and excluded from active lists.
+      responses:
+        '200':
+          description: Deactivated department
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/positions/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -341,6 +389,22 @@ paths:
       responses:
         '200':
           description: Updated position
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePosition
+      summary: Deactivate a position
+      description: Requires hr:organization:write and organization-wide access. The catalog record is retained and excluded from active lists.
+      responses:
+        '200':
+          description: Deactivated position
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CatalogEntry' }
@@ -607,6 +671,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteAttendance
+      summary: Remove an attendance record from active views
+      description: Requires hr:attendance:write and access to the employee's establishment. The record is logically deleted and retained for audit history.
+      responses:
+        '200':
+          description: Logically deleted attendance record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/leave-requests:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -712,6 +792,22 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteLeaveRequest
+      summary: Cancel a leave request
+      description: Requires hr:leave:write. This applies the CANCELLED lifecycle state and retains the request history.
+      responses:
+        '200':
+          description: Cancelled leave request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/dependents:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -807,6 +903,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDependent
+      summary: Remove a dependent from active views
+      description: Requires hr:dependents:write and access to the employee's establishment. The dependent is logically deleted and retained for history.
+      responses:
+        '200':
+          description: Logically deleted dependent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dependent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/reports/workforce-summary:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -869,6 +981,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteContract
+      summary: Terminate a contract
+      description: Requires hr:contracts:write and access to the employee's establishment. The contract is marked TERMINATED and retained for history.
+      responses:
+        '200':
+          description: Terminated contract
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/memberships/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -912,6 +1040,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteMembership
+      summary: Revoke an organization membership
+      description: Requires hr:admin and organization-wide establishment access. The membership is deactivated while identity and grants remain auditable.
+      responses:
+        '200':
+          description: Revoked membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
   /api/v1/employees/{id}:
@@ -963,6 +1107,27 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteEmployee
+      summary: Archive an employee
+      description: Requires hr:employees:write and access to the employee's establishment. The employee is marked INACTIVE and retained for historical integrity.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Archived employee record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
 components:
@@ -1059,22 +1224,23 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
-      required: [name]
       properties:
         name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
     CatalogEntry:
       type: object
-      required: [id, name]
+      required: [id, name, active]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
     OrganizationPatch:
       type: object
       additionalProperties: false
       minProperties: 1
-      required: [name]
       properties:
         name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
     Organization:
       type: object
       required: [id, name, active]
@@ -1091,10 +1257,11 @@ components:
           type: array
           items:
             type: object
-            required: [id, name]
+            required: [id, name, active]
             properties:
               id: { $ref: '#/components/schemas/Id' }
               name: { $ref: '#/components/schemas/Name' }
+              active: { type: boolean }
     EmployeeInput:
       type: object
       additionalProperties: false
@@ -1229,7 +1396,7 @@ components:
         note: { type: [string, 'null'], maxLength: 500 }
     Attendance:
       type: object
-      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, date, checkIn, checkOut, status, note]
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, date, checkIn, checkOut, status, note, deletedAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         employeeId: { $ref: '#/components/schemas/Id' }
@@ -1242,6 +1409,7 @@ components:
         checkOut: { type: [string, 'null'], format: date-time }
         status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
         note: { type: [string, 'null'], maxLength: 500 }
+        deletedAt: { type: [string, 'null'], format: date-time }
     AttendancePage:
       type: object
       required: [items, nextCursor]
@@ -1313,7 +1481,7 @@ components:
         isEligible: { type: boolean }
     Dependent:
       type: object
-      required: [id, employeeId, employeeNumber, employeeFirstName, employeeLastName, establishmentId, firstName, lastName, relation, birthDate, isEligible]
+      required: [id, employeeId, employeeNumber, employeeFirstName, employeeLastName, establishmentId, firstName, lastName, relation, birthDate, isEligible, deletedAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         employeeId: { $ref: '#/components/schemas/Id' }
@@ -1326,6 +1494,7 @@ components:
         relation: { type: string, enum: [SPOUSE, CHILD, OTHER] }
         birthDate: { type: [string, 'null'], format: date }
         isEligible: { type: boolean }
+        deletedAt: { type: [string, 'null'], format: date-time }
     DependentPage:
       type: object
       required: [items, nextCursor]
@@ -1368,13 +1537,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/Employee'
         - type: object
-          required: [email, phone, birthDate, createdAt, updatedAt]
+          required: [email, phone, birthDate, createdAt, updatedAt, archivedAt]
           properties:
             email: { type: [string, 'null'], format: email }
             phone: { type: [string, 'null'] }
             birthDate: { type: [string, 'null'], format: date }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
+            archivedAt: { type: [string, 'null'], format: date-time }
     EmployeePage:
       type: object
       required: [items, nextCursor]

@@ -4,24 +4,24 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 | Area | Supported operations | State |
 |---|---|---|
-| Organization | Read selected organization; rename with organization-wide administration | Complete |
-| Catalogs | List and create establishments, departments and positions; rename existing records | Complete |
-| Employees | Scoped list and detail; create; update profile, assignment and status; archive through status | Complete |
+| Organization | Read selected organization; rename, deactivate with organization-wide administration | Complete |
+| Catalogs | List and create establishments, departments and positions; rename, activate/deactivate existing records | Complete |
+| Employees | Scoped list and detail; create; update profile, assignment and status; archive and restore through lifecycle state | Complete |
 | Memberships | List and detail; create idempotently; assign permissions and establishment grants; activate/revoke | Complete |
 | Contracts | List, detail and create idempotently; update end date/status; terminate without deletion | Complete |
-| Attendance | Filtered list and detail; create idempotently; correct check-in/out, status and notes | Complete |
+| Attendance | Filtered list and detail; create idempotently; correct check-in/out, status and notes; logical delete | Complete |
 | Leave | Filtered-overlap list and detail; create idempotently; approve, reject or cancel through explicit transitions | Complete |
-| Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile | Complete |
+| Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile; logical delete | Complete |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, OpenAPI, migrations, CI and release packaging | Complete |
 
 ## Intentional boundaries
 
-- Hard deletes are not exposed for HR records. History is preserved through employee status, membership revocation, contract termination and leave cancellation. Catalogs are rename-only after creation.
+- DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Repeating a deletion returns a conflict instead of silently mutating history.
 - Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
 - Payroll, recruiting, onboarding, performance, training, shift planning, leave allocations/policies/holidays, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the initial SIPER workforce perimeter. They are extension modules, not silently missing CRUD operations.
 - Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.
 
 ## Verification
 
-The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, leave overlap filtering and invalid transition denial. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.
+The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, lifecycle deletion, leave overlap filtering and invalid transition denial. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.
