@@ -86,6 +86,23 @@ export const attendancePage = page.extend({
     context.addIssue({ code: "custom", path: ["dateTo"], message: "dateTo must be on or after dateFrom" });
   }
 });
+const leaveType = z.enum(["ANNUAL", "SICK", "FAMILY", "MATERNITY", "OTHER"]);
+const leaveStatus = z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]);
+export const leaveInput = z.object({
+  employeeId: id, type: leaveType, startDate: day, endDate: day, reason: z.string().trim().max(1000).optional()
+}).strict().superRefine((value, context) => {
+  if (value.endDate < value.startDate) {
+    context.addIssue({ code: "custom", path: ["endDate"], message: "End date must be on or after start date" });
+  }
+});
+export const leavePatch = z.object({ status: leaveStatus, reason: z.string().trim().max(1000).nullable().optional() }).strict();
+export const leavePage = page.extend({
+  employeeId: id.optional(), dateFrom: day.optional(), dateTo: day.optional(), status: leaveStatus.optional()
+}).superRefine((value, context) => {
+  if (value.dateFrom && value.dateTo && value.dateTo < value.dateFrom) {
+    context.addIssue({ code: "custom", path: ["dateTo"], message: "dateTo must be on or after dateFrom" });
+  }
+});
 
 export async function authorize(db: Db, principal: Principal, organizationId: string, permission: string) {
   const membership = await db.membership.findFirst({
@@ -407,4 +424,58 @@ export async function updateAttendance(db: Db, access: Access, attendanceId: str
       note: input.note === undefined ? undefined : input.note }, select: attendanceSelect
   });
   return attendanceResult(row);
+}
+
+const leaveSelect = {
+  id: true, employeeId: true, type: true, startDate: true, endDate: true, reason: true, status: true,
+  employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
+} as const;
+
+function leaveResult(row: { id: string; employeeId: string; type: string; startDate: Date; endDate: Date; reason: string | null; status: string; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+  return {
+    id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
+    firstName: row.employee.firstName, lastName: row.employee.lastName, establishmentId: row.employee.establishmentId,
+    type: row.type, startDate: row.startDate.toISOString().slice(0, 10), endDate: row.endDate.toISOString().slice(0, 10),
+    reason: row.reason, status: row.status
+  };
+}
+
+export async function leaveRequests(db: Db, access: Access, query: z.infer<typeof leavePage>) {
+  const { where, ...options } = paging(query);
+  const rows = await db.leaveRequest.findMany({
+    ...options, select: leaveSelect,
+    where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, status: query.status,
+      startDate: { gte: query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined,
+        lte: query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined }, employee: employeeScope(access) }
+  });
+  return result(rows.map(leaveResult), query.limit);
+}
+
+export function createLeaveRequest(db: Db, access: Access, key: string, input: z.infer<typeof leaveInput>) {
+  return createOnce(db, access, "leave-requests", key, input, async resourceId => {
+    const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
+    if (!target) throw new ApiError(422, "invalid_reference");
+    await db.leaveRequest.create({
+      data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
+        type: input.type, startDate: new Date(`${input.startDate}T00:00:00.000Z`),
+        endDate: new Date(`${input.endDate}T00:00:00.000Z`), reason: input.reason }, select: { id: true }
+    });
+  });
+}
+
+export async function updateLeaveRequest(db: Db, access: Access, leaveId: string,
+  input: z.infer<typeof leavePatch>) {
+  const current = await db.leaveRequest.findFirst({
+    where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { status: true }
+  });
+  if (!current) throw new ApiError(404, "not_found");
+  const transitions: Record<string, string[]> = {
+    PENDING: ["PENDING", "APPROVED", "REJECTED", "CANCELLED"],
+    APPROVED: ["APPROVED", "CANCELLED"], REJECTED: ["REJECTED"], CANCELLED: ["CANCELLED"]
+  };
+  if (!transitions[current.status]?.includes(input.status)) throw new ApiError(409, "invalid_status_transition");
+  const row = await db.leaveRequest.update({
+    where: { id: leaveId }, data: { status: input.status, reason: input.reason === undefined ? undefined : input.reason }, select: leaveSelect
+  });
+  return leaveResult(row);
 }

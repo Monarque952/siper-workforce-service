@@ -115,6 +115,28 @@ try {
   assert.equal(attendanceUpdated.status, 200);
   assert.equal((await attendanceUpdated.json() as { status: string }).status, "LATE");
 
+  const leavePayload = { employeeId: visibleBody.items[0]!.id, type: "ANNUAL", startDate: "2026-03-01", endDate: "2026-03-05", reason: "Synthetic leave" };
+  const leaveKey = `leave-${startedAt}`;
+  const leaveHeaders = headers(demo.operator, demo.organizationId, leaveKey);
+  const leaveCreated = await fetch(`${demo.url}/api/v1/leave-requests`, {
+    method: "POST", headers: { ...leaveHeaders, "Content-Type": "application/json" }, body: JSON.stringify(leavePayload)
+  });
+  assert.equal(leaveCreated.status, 201);
+  const leave = await leaveCreated.json() as { id: string };
+  const leaveList = await fetch(`${demo.url}/api/v1/leave-requests?status=PENDING`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(leaveList.status, 200);
+  const leaveItems = await leaveList.json() as { items: Array<{ id: string; status: string; startDate: string }> };
+  assert.equal(leaveItems.items.find(item => item.id === leave.id)?.startDate, "2026-03-01");
+  const leaveApproved = await fetch(`${demo.url}/api/v1/leave-requests/${leave.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" })
+  });
+  assert.equal(leaveApproved.status, 200);
+  assert.equal((await leaveApproved.json() as { status: string }).status, "APPROVED");
+  const leaveInvalidTransition = await fetch(`${demo.url}/api/v1/leave-requests/${leave.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "REJECTED" })
+  });
+  assert.equal(leaveInvalidTransition.status, 409);
+
   const deniedWrite = await fetch(`${demo.url}/api/v1/employees`, {
     method: "POST", headers: { ...reader, "Content-Type": "application/json", "Idempotency-Key": "reader-create" },
     body: JSON.stringify({ employeeNumber: "CI-DENIED", firstName: "CI", lastName: "Denied", establishmentId: demo.north })

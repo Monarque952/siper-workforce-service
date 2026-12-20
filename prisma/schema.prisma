@@ -183,6 +183,8 @@ model LeaveRequest {
   reason         String?
   status         LeaveStatus @default(PENDING)
   organizationId String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
   employee       Employee    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, employeeId])

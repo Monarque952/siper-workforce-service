@@ -8,8 +8,9 @@ import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
   employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
-  membershipInput, membershipPatch, memberships, namedRecord, newEmployee, page, type Access,
-  updateAttendance, updateContract, updateMembership
+  leaveInput, leavePage, leavePatch, leaveRequests, createLeaveRequest, membershipInput, membershipPatch,
+  memberships, namedRecord, newEmployee, page, type Access, updateAttendance, updateContract,
+  updateLeaveRequest, updateMembership
 } from "./workforce.js";
 
 export function buildApp(db: PrismaClient, authenticate: Authenticate) {
@@ -36,7 +37,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance"]
+    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -104,6 +105,17 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.patch<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
     scoped(request, "hr:attendance:write", (tx, access) =>
       updateAttendance(tx, access, id.parse(request.params.id), attendancePatch.parse(request.body))));
+  app.get("/api/v1/leave-requests", request => scoped(request, "hr:leave:read",
+    (tx, access) => leaveRequests(tx, access, leavePage.parse(request.query))));
+  app.post("/api/v1/leave-requests", async (request, reply) => {
+    const created = await scoped(request, "hr:leave:write", (tx, access) =>
+      createLeaveRequest(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
+        leaveInput.parse(request.body)));
+    return reply.code(201).header("Location", "/api/v1/leave-requests/" + created.id).send(created);
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
+    scoped(request, "hr:leave:write", (tx, access) =>
+      updateLeaveRequest(tx, access, id.parse(request.params.id), leavePatch.parse(request.body))));
   return app;
 }
 

@@ -423,6 +423,95 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/leave-requests:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: listLeaveRequests
+      summary: List visible leave requests
+      description: Requires hr:leave:read. Results are filtered by the caller's establishment scope.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: dateFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+      responses:
+        '200':
+          description: Leave request page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequestPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createLeaveRequest
+      summary: Create a leave request
+      description: Requires hr:leave:write and access to the employee's establishment. New requests start in PENDING.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeaveRequestInput' }
+      responses:
+        '201':
+          description: Created or replayed from a matching receipt
+          headers:
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/leave-requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      operationId: updateLeaveRequest
+      summary: Decide or cancel a leave request
+      description: Requires hr:leave:write. Pending requests can be approved, rejected or cancelled. Approved requests can be cancelled. Rejected and cancelled requests are terminal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeaveRequestPatch' }
+      responses:
+        '200':
+          description: Updated leave request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{id}:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -740,6 +829,46 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Attendance' }
+    LeaveRequestInput:
+      type: object
+      additionalProperties: false
+      required: [employeeId, type, startDate, endDate]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [ANNUAL, SICK, FAMILY, MATERNITY, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        reason: { type: string, maxLength: 1000 }
+    LeaveRequestPatch:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+        reason: { type: [string, 'null'], maxLength: 1000 }
+    LeaveRequest:
+      type: object
+      required: [id, employeeId, employeeNumber, firstName, lastName, establishmentId, type, startDate, endDate, reason, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        employeeId: { $ref: '#/components/schemas/Id' }
+        employeeNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        type: { type: string, enum: [ANNUAL, SICK, FAMILY, MATERNITY, OTHER] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        reason: { type: [string, 'null'], maxLength: 1000 }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+    LeaveRequestPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LeaveRequest' }
     Employee:
       type: object
       additionalProperties: false
