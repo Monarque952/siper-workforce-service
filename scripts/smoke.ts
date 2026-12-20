@@ -58,6 +58,8 @@ try {
   assert.equal(health.status, 200);
   const index = await fetch(`${demo.url}/api/v1`);
   assert.equal(index.status, 200);
+  const indexBody = await index.json() as { resources: string[] };
+  assert.ok(indexBody.resources.includes("organization"));
 
   const unauthenticated = await fetch(`${demo.url}/api/v1/employees`, { headers: { "X-Tenant-Id": demo.organizationId } });
   assert.equal(unauthenticated.status, 401);
@@ -69,6 +71,53 @@ try {
   assert.equal(visibleBody.items.length, 1);
   assert.equal(visibleBody.items[0]?.establishmentId, demo.north);
 
+  const organizationResponse = await fetch(`${demo.url}/api/v1/organization`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(organizationResponse.status, 200);
+  const organization = await organizationResponse.json() as { id: string; name: string; active: boolean };
+  assert.equal(organization.id, demo.organizationId);
+  assert.equal(organization.active, true);
+  const organizationUpdated = await fetch(`${demo.url}/api/v1/organization`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ name: "Demo A Renamed" })
+  });
+  assert.equal(organizationUpdated.status, 200);
+  assert.equal((await organizationUpdated.json() as { name: string }).name, "Demo A Renamed");
+
+  const employeeDetail = await fetch(`${demo.url}/api/v1/employees/${visibleBody.items[0]!.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(employeeDetail.status, 200);
+  assert.equal((await employeeDetail.json() as { id: string }).id, visibleBody.items[0]!.id);
+  const employeeUpdated = await fetch(`${demo.url}/api/v1/employees/${visibleBody.items[0]!.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ email: "demo.updated@example.invalid", birthDate: "1990-01-02", status: "INACTIVE" })
+  });
+  assert.equal(employeeUpdated.status, 200);
+  const employeeUpdatedBody = await employeeUpdated.json() as { email: string; birthDate: string; status: string };
+  assert.equal(employeeUpdatedBody.email, "demo.updated@example.invalid");
+  assert.equal(employeeUpdatedBody.birthDate, "1990-01-02T00:00:00.000Z");
+  assert.equal(employeeUpdatedBody.status, "INACTIVE");
+  const employeeReactivated = await fetch(`${demo.url}/api/v1/employees/${visibleBody.items[0]!.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "ACTIVE" })
+  });
+  assert.equal(employeeReactivated.status, 200);
+
+  const renamedDepartment = await fetch(`${demo.url}/api/v1/departments/${demo.departmentId}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ name: "Support Renamed" })
+  });
+  assert.equal(renamedDepartment.status, 200);
+  assert.equal((await renamedDepartment.json() as { name: string }).name, "Support Renamed");
+  const departmentDetail = await fetch(`${demo.url}/api/v1/departments/${demo.departmentId}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(departmentDetail.status, 200);
+  const renamedEstablishment = await fetch(`${demo.url}/api/v1/establishments/${demo.north}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ name: "Nord Renamed" })
+  });
+  assert.equal(renamedEstablishment.status, 200);
+  const establishmentDetail = await fetch(`${demo.url}/api/v1/establishments/${demo.north}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(establishmentDetail.status, 200);
+  const renamedPosition = await fetch(`${demo.url}/api/v1/positions/${demo.positionId}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ name: "Assistant Renamed" })
+  });
+  assert.equal(renamedPosition.status, 200);
+  const positionDetail = await fetch(`${demo.url}/api/v1/positions/${demo.positionId}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(positionDetail.status, 200);
+
   const contractPayload = { employeeId: visibleBody.items[0]!.id, type: "PERMANENT", startDate: "2026-01-01" };
   const contractKey = `contract-${startedAt}`;
   const contractHeaders = headers(demo.operator, demo.organizationId, contractKey);
@@ -77,6 +126,8 @@ try {
   });
   assert.equal(contractCreated.status, 201);
   const contract = await contractCreated.json() as { id: string };
+  const contractDetail = await fetch(`${demo.url}/api/v1/contracts/${contract.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(contractDetail.status, 200);
   const contractReplay = await fetch(`${demo.url}/api/v1/contracts`, {
     method: "POST", headers: { ...contractHeaders, "Content-Type": "application/json" }, body: JSON.stringify(contractPayload)
   });
@@ -100,6 +151,8 @@ try {
   });
   assert.equal(attendanceCreated.status, 201);
   const attendance = await attendanceCreated.json() as { id: string };
+  const attendanceDetail = await fetch(`${demo.url}/api/v1/attendance/${attendance.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(attendanceDetail.status, 200);
   const attendanceReplay = await fetch(`${demo.url}/api/v1/attendance`, {
     method: "POST", headers: { ...attendanceHeaders, "Content-Type": "application/json" }, body: JSON.stringify(attendancePayload)
   });
@@ -127,6 +180,8 @@ try {
   });
   assert.equal(leaveCreated.status, 201);
   const leave = await leaveCreated.json() as { id: string };
+  const leaveDetail = await fetch(`${demo.url}/api/v1/leave-requests/${leave.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(leaveDetail.status, 200);
   const leaveList = await fetch(`${demo.url}/api/v1/leave-requests?status=PENDING`, { headers: headers(demo.reader, demo.organizationId) });
   assert.equal(leaveList.status, 200);
   const leaveItems = await leaveList.json() as { items: Array<{ id: string; status: string; startDate: string }> };
@@ -153,6 +208,8 @@ try {
   });
   assert.equal(dependentCreated.status, 201);
   const dependent = await dependentCreated.json() as { id: string };
+  const dependentDetail = await fetch(`${demo.url}/api/v1/dependents/${dependent.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(dependentDetail.status, 200);
   const dependentList = await fetch(`${demo.url}/api/v1/dependents?employeeId=${dependentPayload.employeeId}`, { headers: headers(demo.reader, demo.organizationId) });
   assert.equal(dependentList.status, 200);
   const dependentItems = await dependentList.json() as { items: Array<{ id: string; birthDate: string | null }> };
@@ -206,6 +263,8 @@ try {
   });
   assert.equal(membershipCreated.status, 201);
   const membership = await membershipCreated.json() as { id: string };
+  const membershipDetail = await fetch(`${demo.url}/api/v1/memberships/${membership.id}`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(membershipDetail.status, 200);
   const membershipReplay = await fetch(`${demo.url}/api/v1/memberships`, {
     method: "POST", headers: { ...adminHeaders, "Content-Type": "application/json" }, body: JSON.stringify(membershipPayload)
   });

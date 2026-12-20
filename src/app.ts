@@ -10,8 +10,10 @@ import {
   employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
   leaveInput, leavePage, leavePatch, leaveRequests, createLeaveRequest, dependentInput, dependentPage,
   dependentPatch, dependents, createDependent, membershipInput, membershipPatch, memberships,
-  namedRecord, newEmployee, page, type Access, updateAttendance, updateContract, updateDependent,
-  updateLeaveRequest, updateMembership, workforceSummary
+  namedRecord, namedRecordPatch, newEmployee, employeePatch, organizationPatch, page, type Access,
+  updateAttendance, updateContract, updateDependent, updateEmployee, updateLeaveRequest, updateMembership,
+  updateCatalogEntry, catalogEntry, organization, updateOrganization, membership, contract, attendance, leaveRequest, dependent,
+  workforceSummary
 } from "./workforce.js";
 
 export function buildApp(db: PrismaClient, authenticate: Authenticate) {
@@ -38,7 +40,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   const catalogs = ["establishments", "departments", "positions"] as const;
   app.get("/health", async () => ({ service: "siper-workforce-service", status: "ok", version: "0.1.0" }));
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: [...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -61,7 +63,18 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
           namedRecord.parse(request.body)));
       return reply.code(201).send(created);
     });
+    app.patch<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
+      scoped(request, "hr:organization:write", (tx, access) =>
+        updateCatalogEntry(tx, access, kind, id.parse(request.params.id), namedRecordPatch.parse(request.body))));
+    app.get<{ Params: { id: string } }>("/api/v1/" + kind + "/:id", request =>
+      scoped(request, "hr:organization:read", (tx, access) =>
+        catalogEntry(tx, access, kind, id.parse(request.params.id))));
   }
+
+  app.get("/api/v1/organization", request => scoped(request, "hr:organization:read",
+    (tx, access) => organization(tx, access)));
+  app.patch("/api/v1/organization", request => scoped(request, "hr:organization:write",
+    (tx, access) => updateOrganization(tx, access, organizationPatch.parse(request.body))));
 
   app.get("/api/v1/employees", request => scoped(request, "hr:employees:read",
     (tx, access) => employees(tx, access, employeePage.parse(request.query))));
@@ -73,6 +86,9 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
         newEmployee.parse(request.body)));
     return reply.code(201).header("Location", "/api/v1/employees/" + created.id).send(created);
   });
+  app.patch<{ Params: { id: string } }>("/api/v1/employees/:id", request =>
+    scoped(request, "hr:employees:write", (tx, access) =>
+      updateEmployee(tx, access, id.parse(request.params.id), employeePatch.parse(request.body))));
   app.get("/api/v1/memberships", request => scoped(request, "hr:admin",
     (tx, access) => memberships(tx, access, page.parse(request.query))));
   app.post("/api/v1/memberships", async (request, reply) => {
@@ -81,11 +97,15 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
         membershipInput.parse(request.body)));
     return reply.code(201).header("Location", "/api/v1/memberships/" + created.id).send(created);
   });
+  app.get<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
+    scoped(request, "hr:admin", (tx, access) => membership(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/memberships/:id", request =>
     scoped(request, "hr:admin", (tx, access) =>
       updateMembership(tx, access, id.parse(request.params.id), membershipPatch.parse(request.body))));
   app.get("/api/v1/contracts", request => scoped(request, "hr:contracts:read",
     (tx, access) => contracts(tx, access, contractPage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/contracts/:id", request =>
+    scoped(request, "hr:contracts:read", (tx, access) => contract(tx, access, id.parse(request.params.id))));
   app.post("/api/v1/contracts", async (request, reply) => {
     const created = await scoped(request, "hr:contracts:write", (tx, access) =>
       createContract(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
@@ -97,6 +117,8 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
       updateContract(tx, access, id.parse(request.params.id), contractPatch.parse(request.body))));
   app.get("/api/v1/attendance", request => scoped(request, "hr:attendance:read",
     (tx, access) => attendances(tx, access, attendancePage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/attendance/:id", request =>
+    scoped(request, "hr:attendance:read", (tx, access) => attendance(tx, access, id.parse(request.params.id))));
   app.post("/api/v1/attendance", async (request, reply) => {
     const created = await scoped(request, "hr:attendance:write", (tx, access) =>
       createAttendance(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
@@ -108,6 +130,8 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
       updateAttendance(tx, access, id.parse(request.params.id), attendancePatch.parse(request.body))));
   app.get("/api/v1/leave-requests", request => scoped(request, "hr:leave:read",
     (tx, access) => leaveRequests(tx, access, leavePage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/leave-requests/:id", request =>
+    scoped(request, "hr:leave:read", (tx, access) => leaveRequest(tx, access, id.parse(request.params.id))));
   app.post("/api/v1/leave-requests", async (request, reply) => {
     const created = await scoped(request, "hr:leave:write", (tx, access) =>
       createLeaveRequest(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),
@@ -119,6 +143,8 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
       updateLeaveRequest(tx, access, id.parse(request.params.id), leavePatch.parse(request.body))));
   app.get("/api/v1/dependents", request => scoped(request, "hr:dependents:read",
     (tx, access) => dependents(tx, access, dependentPage.parse(request.query))));
+  app.get<{ Params: { id: string } }>("/api/v1/dependents/:id", request =>
+    scoped(request, "hr:dependents:read", (tx, access) => dependent(tx, access, id.parse(request.params.id))));
   app.post("/api/v1/dependents", async (request, reply) => {
     const created = await scoped(request, "hr:dependents:write", (tx, access) =>
       createDependent(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]),

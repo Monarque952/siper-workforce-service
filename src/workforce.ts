@@ -8,14 +8,32 @@ type Db = Prisma.TransactionClient;
 export const id = z.string().uuid();
 const name = z.string().trim().min(1).max(120).regex(/^[^\u0000-\u001f\u007f]+$/);
 export const namedRecord = z.object({ name }).strict();
+export const namedRecordPatch = z.object({ name }).strict();
+export const organizationPatch = namedRecordPatch;
+const employeeStatus = z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]);
+const email = z.string().trim().email().max(320);
+const phone = z.string().trim().min(1).max(40).regex(/^[+0-9()./ -]+$/);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}, "Invalid calendar date");
 export const newEmployee = z.object({
   employeeNumber: name.max(64),
   firstName: name,
   lastName: name,
   establishmentId: id,
   departmentId: id.optional(),
-  positionId: id.optional()
+  positionId: id.optional(),
+  email: email.optional(),
+  phone: phone.optional(),
+  birthDate: day.optional()
 }).strict();
+export const employeePatch = z.object({
+  employeeNumber: name.max(64).optional(), firstName: name.optional(), lastName: name.optional(),
+  establishmentId: id.nullable().optional(), departmentId: id.nullable().optional(), positionId: id.nullable().optional(),
+  email: email.nullable().optional(), phone: phone.nullable().optional(), birthDate: day.nullable().optional(),
+  status: employeeStatus.optional()
+}).strict().refine(value => Object.keys(value).length > 0, "At least one field is required");
 export const page = z.object({
   limit: z.string().regex(/^(?:[1-9]\d?|100)$/).default("25").transform(Number),
   cursor: id.optional()
@@ -50,10 +68,6 @@ export const membershipPatch = z.object({
 });
 const contractType = z.enum(["PERMANENT", "FIXED_TERM", "INTERNSHIP", "OTHER"]);
 const contractStatus = z.enum(["ACTIVE", "EXPIRED", "TERMINATED"]);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
-}, "Invalid calendar date");
 export const contractInput = z.object({
   employeeId: id, type: contractType, startDate: day, endDate: day.optional()
 }).strict().superRefine((value, context) => {
@@ -158,6 +172,9 @@ const directoryFields = {
   id: true, employeeNumber: true, firstName: true, lastName: true, status: true,
   establishmentId: true, departmentId: true, positionId: true
 } as const;
+const employeeDetailFields = {
+  ...directoryFields, email: true, phone: true, birthDate: true, createdAt: true, updatedAt: true
+} as const;
 
 export async function employees(db: Db, access: Access, query: z.infer<typeof employeePage>) {
   const { where, ...options } = paging(query);
@@ -173,9 +190,49 @@ export async function employee(db: Db, access: Access, employeeId: string) {
   const row = await db.employee.findFirst({
     where: { id: employeeId, organizationId: access.organizationId,
       establishmentId: scopedEstablishments(access) },
-    select: directoryFields
+    select: employeeDetailFields
   });
   if (!row) throw new ApiError(404, "not_found");
+  return row;
+}
+
+async function validateEmployeeReferences(db: Db, organizationId: string,
+  departmentId: string | null | undefined, positionId: string | null | undefined) {
+  if (departmentId !== undefined) {
+    const department = departmentId === null ? null : await db.department.findFirst({ where: { id: departmentId, organizationId }, select: { id: true } });
+    if (departmentId !== null && !department) throw new ApiError(422, "invalid_reference");
+  }
+  if (positionId !== undefined) {
+    const position = positionId === null ? null : await db.position.findFirst({ where: { id: positionId, organizationId }, select: { id: true } });
+    if (positionId !== null && !position) throw new ApiError(422, "invalid_reference");
+  }
+}
+
+export async function updateEmployee(db: Db, access: Access, employeeId: string,
+  input: z.infer<typeof employeePatch>) {
+  const current = await db.employee.findFirst({
+    where: { id: employeeId, organizationId: access.organizationId, establishmentId: scopedEstablishments(access) },
+    select: employeeDetailFields
+  });
+  if (!current) throw new ApiError(404, "not_found");
+  const nextEstablishment = input.establishmentId === undefined ? current.establishmentId : input.establishmentId;
+  if (nextEstablishment === null) organizationAdmin(access);
+  else scopedEstablishments(access, nextEstablishment);
+  await validateEmployeeReferences(db, access.organizationId, input.departmentId, input.positionId);
+  const row = await db.employee.update({
+    where: { id: employeeId },
+    data: {
+      employeeNumber: input.employeeNumber, firstName: input.firstName, lastName: input.lastName,
+      establishmentId: input.establishmentId === undefined ? undefined : input.establishmentId,
+      departmentId: input.departmentId === undefined ? undefined : input.departmentId,
+      positionId: input.positionId === undefined ? undefined : input.positionId,
+      email: input.email === undefined ? undefined : input.email,
+      phone: input.phone === undefined ? undefined : input.phone,
+      birthDate: input.birthDate === undefined ? undefined : input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null,
+      status: input.status
+    },
+    select: employeeDetailFields
+  });
   return row;
 }
 
@@ -195,6 +252,46 @@ export async function catalog(db: Db, access: Access, kind: Catalog, query: z.in
   }
   return result(kind === "departments"
     ? await db.department.findMany(args) : await db.position.findMany(args), query.limit);
+}
+
+export async function updateCatalogEntry(db: Db, access: Access, kind: Catalog, entryId: string,
+  input: z.infer<typeof namedRecordPatch>) {
+  organizationAdmin(access);
+  const where = { id: entryId, organizationId: access.organizationId };
+  const current = kind === "establishments"
+    ? await db.establishment.findFirst({ where, select: { id: true } })
+    : kind === "departments"
+      ? await db.department.findFirst({ where, select: { id: true } })
+      : await db.position.findFirst({ where, select: { id: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  const row = kind === "establishments"
+    ? await db.establishment.update({ where: { id: entryId }, data: { name: input.name }, select: { id: true, name: true } })
+    : kind === "departments"
+      ? await db.department.update({ where: { id: entryId }, data: { name: input.name }, select: { id: true, name: true } })
+      : await db.position.update({ where: { id: entryId }, data: { name: input.name }, select: { id: true, name: true } });
+  return row;
+}
+
+export async function catalogEntry(db: Db, access: Access, kind: Catalog, entryId: string) {
+  const where = kind === "establishments"
+    ? { id: entryId, organizationId: access.organizationId, AND: { id: scopedEstablishments(access) } }
+    : { id: entryId, organizationId: access.organizationId };
+  const row = kind === "establishments"
+    ? await db.establishment.findFirst({ where, select: { id: true, name: true } })
+    : kind === "departments"
+      ? await db.department.findFirst({ where, select: { id: true, name: true } })
+      : await db.position.findFirst({ where, select: { id: true, name: true } });
+  if (!row) throw new ApiError(404, "not_found");
+  return row;
+}
+
+export async function organization(db: Db, access: Access) {
+  return db.organization.findUniqueOrThrow({ where: { id: access.organizationId }, select: { id: true, name: true, active: true } });
+}
+
+export async function updateOrganization(db: Db, access: Access, input: z.infer<typeof organizationPatch>) {
+  organizationAdmin(access);
+  return db.organization.update({ where: { id: access.organizationId }, data: { name: input.name }, select: { id: true, name: true, active: true } });
 }
 
 // The receipt and the created row share a transaction. Concurrent retries wait on
@@ -223,7 +320,12 @@ export function createEmployee(db: Db, access: Access, key: string, input: z.inf
   scopedEstablishments(access, input.establishmentId);
   return createOnce(db, access, "employees", key, input, resourceId =>
     db.employee.create({
-      data: { ...input, id: resourceId, organizationId: access.organizationId },
+      data: {
+        id: resourceId, organizationId: access.organizationId, employeeNumber: input.employeeNumber,
+        firstName: input.firstName, lastName: input.lastName, establishmentId: input.establishmentId,
+        departmentId: input.departmentId, positionId: input.positionId, email: input.email, phone: input.phone,
+        birthDate: input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : undefined
+      },
       select: { id: true }
     }));
 }
@@ -261,6 +363,13 @@ export async function memberships(db: Db, access: Access, query: z.infer<typeof 
     ...options, where: { ...where, organizationId: access.organizationId }, select: membershipSelect
   });
   return result(rows.map(membershipResult), query.limit);
+}
+
+export async function membership(db: Db, access: Access, membershipId: string) {
+  organizationAdmin(access);
+  const row = await db.membership.findFirst({ where: { id: membershipId, organizationId: access.organizationId }, select: membershipSelect });
+  if (!row) throw new ApiError(404, "not_found");
+  return membershipResult(row);
 }
 
 async function validateMembershipTarget(db: Db, organizationId: string, employeeId: string | null | undefined,
@@ -356,6 +465,12 @@ export async function contracts(db: Db, access: Access, query: z.infer<typeof co
   return result(rows.map(contractResult), query.limit);
 }
 
+export async function contract(db: Db, access: Access, contractId: string) {
+  const row = await db.contract.findFirst({ where: { id: contractId, organizationId: access.organizationId, employee: employeeScope(access) }, select: contractSelect });
+  if (!row) throw new ApiError(404, "not_found");
+  return contractResult(row);
+}
+
 export function createContract(db: Db, access: Access, key: string, input: z.infer<typeof contractInput>) {
   return createOnce(db, access, "contracts", key, input, async resourceId => {
     const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
@@ -406,6 +521,12 @@ export async function attendances(db: Db, access: Access, query: z.infer<typeof 
         lte: query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined }, employee: employeeScope(access) }
   });
   return result(rows.map(attendanceResult), query.limit);
+}
+
+export async function attendance(db: Db, access: Access, attendanceId: string) {
+  const row = await db.attendance.findFirst({ where: { id: attendanceId, organizationId: access.organizationId, employee: employeeScope(access) }, select: attendanceSelect });
+  if (!row) throw new ApiError(404, "not_found");
+  return attendanceResult(row);
 }
 
 export function createAttendance(db: Db, access: Access, key: string, input: z.infer<typeof attendanceInput>) {
@@ -462,6 +583,12 @@ export async function leaveRequests(db: Db, access: Access, query: z.infer<typeo
   return result(rows.map(leaveResult), query.limit);
 }
 
+export async function leaveRequest(db: Db, access: Access, leaveId: string) {
+  const row = await db.leaveRequest.findFirst({ where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) }, select: leaveSelect });
+  if (!row) throw new ApiError(404, "not_found");
+  return leaveResult(row);
+}
+
 export function createLeaveRequest(db: Db, access: Access, key: string, input: z.infer<typeof leaveInput>) {
   return createOnce(db, access, "leave-requests", key, input, async resourceId => {
     const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
@@ -512,6 +639,12 @@ export async function dependents(db: Db, access: Access, query: z.infer<typeof d
     where: { ...where, organizationId: access.organizationId, employeeId: query.employeeId, employee: employeeScope(access) }
   });
   return result(rows.map(dependentResult), query.limit);
+}
+
+export async function dependent(db: Db, access: Access, dependentId: string) {
+  const row = await db.dependent.findFirst({ where: { id: dependentId, organizationId: access.organizationId, employee: employeeScope(access) }, select: dependentSelect });
+  if (!row) throw new ApiError(404, "not_found");
+  return dependentResult(row);
 }
 
 export function createDependent(db: Db, access: Access, key: string, input: z.infer<typeof dependentInput>) {

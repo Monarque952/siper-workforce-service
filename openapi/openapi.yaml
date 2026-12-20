@@ -50,6 +50,45 @@ paths:
                   version: { type: string }
                   resources: { type: array, items: { type: string } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/organization:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: getOrganization
+      summary: Read the selected organization
+      description: Requires hr:organization:read in the selected organization.
+      responses:
+        '200':
+          description: Organization record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateOrganization
+      summary: Rename the selected organization
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrganizationPatch' }
+      responses:
+        '200':
+          description: Updated organization record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/establishments:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -181,6 +220,135 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/establishments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getEstablishment
+      summary: Read one visible establishment
+      description: Requires hr:organization:read and visibility of the selected establishment.
+      responses:
+        '200':
+          description: Establishment record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateEstablishment
+      summary: Rename an establishment
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogPatch' }
+      responses:
+        '200':
+          description: Updated establishment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/departments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getDepartment
+      summary: Read one department
+      description: Requires hr:organization:read in the selected organization.
+      responses:
+        '200':
+          description: Department record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateDepartment
+      summary: Rename a department
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogPatch' }
+      responses:
+        '200':
+          description: Updated department
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/positions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getPosition
+      summary: Read one position
+      description: Requires hr:organization:read in the selected organization.
+      responses:
+        '200':
+          description: Position record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updatePosition
+      summary: Rename a position
+      description: Requires hr:organization:write and organization-wide access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogPatch' }
+      responses:
+        '200':
+          description: Updated position
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         default: { $ref: '#/components/responses/Error' }
   /api/v1/employees:
     parameters:
@@ -402,6 +570,22 @@ paths:
         in: path
         required: true
         schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getAttendance
+      summary: Read one attendance record
+      description: Requires hr:attendance:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Attendance record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateAttendance
       summary: Correct an attendance record
@@ -490,6 +674,22 @@ paths:
         in: path
         required: true
         schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getLeaveRequest
+      summary: Read one leave request
+      description: Requires hr:leave:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Leave request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaveRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateLeaveRequest
       summary: Decide or cancel a leave request
@@ -570,6 +770,22 @@ paths:
         in: path
         required: true
         schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getDependent
+      summary: Read one dependent record
+      description: Requires hr:dependents:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Dependent record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dependent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateDependent
       summary: Update a dependent record
@@ -616,6 +832,22 @@ paths:
         in: path
         required: true
         schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getContract
+      summary: Read one employment contract
+      description: Requires hr:contracts:read and access to the employee's establishment.
+      responses:
+        '200':
+          description: Contract record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateContract
       summary: Update a contract status or end date
@@ -644,6 +876,22 @@ paths:
         in: path
         required: true
         schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getMembership
+      summary: Read one organization membership
+      description: Requires hr:admin and organization-wide establishment access.
+      responses:
+        '200':
+          description: Membership record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateMembership
       summary: Update or revoke an organization membership
@@ -682,11 +930,39 @@ paths:
           description: Employee directory record
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Employee' }
+              schema: { $ref: '#/components/schemas/EmployeeDetail' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateEmployee
+      summary: Update an employee record
+      description: Requires hr:employees:write and access to the current and target establishment. Organization-wide access is required to unassign an employee from an establishment.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeePatch' }
+      responses:
+        '200':
+          description: Updated employee record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidReference' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
 components:
@@ -779,6 +1055,33 @@ components:
       required: [name]
       properties:
         name: { $ref: '#/components/schemas/Name' }
+    CatalogPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+    CatalogEntry:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { $ref: '#/components/schemas/Name' }
+    OrganizationPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+    Organization:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { $ref: '#/components/schemas/Name' }
+        active: { type: boolean }
     CatalogPage:
       type: object
       required: [items, nextCursor]
@@ -803,6 +1106,24 @@ components:
         establishmentId: { $ref: '#/components/schemas/Id' }
         departmentId: { $ref: '#/components/schemas/Id' }
         positionId: { $ref: '#/components/schemas/Id' }
+        email: { type: string, format: email, maxLength: 320 }
+        phone: { type: string, maxLength: 40 }
+        birthDate: { type: string, format: date }
+    EmployeePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        employeeNumber: { type: string, minLength: 1, maxLength: 64 }
+        firstName: { $ref: '#/components/schemas/Name' }
+        lastName: { $ref: '#/components/schemas/Name' }
+        establishmentId: { $ref: '#/components/schemas/OptionalId' }
+        departmentId: { $ref: '#/components/schemas/OptionalId' }
+        positionId: { $ref: '#/components/schemas/OptionalId' }
+        email: { type: [string, 'null'], format: email, maxLength: 320 }
+        phone: { type: [string, 'null'], maxLength: 40 }
+        birthDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [ACTIVE, INACTIVE, SUSPENDED] }
     MembershipInput:
       type: object
       additionalProperties: false
@@ -1038,6 +1359,22 @@ components:
         establishmentId: { $ref: '#/components/schemas/OptionalId' }
         departmentId: { $ref: '#/components/schemas/OptionalId' }
         positionId: { $ref: '#/components/schemas/OptionalId' }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'] }
+        birthDate: { type: [string, 'null'], format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    EmployeeDetail:
+      allOf:
+        - $ref: '#/components/schemas/Employee'
+        - type: object
+          required: [email, phone, birthDate, createdAt, updatedAt]
+          properties:
+            email: { type: [string, 'null'], format: email }
+            phone: { type: [string, 'null'] }
+            birthDate: { type: [string, 'null'], format: date }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
     EmployeePage:
       type: object
       required: [items, nextCursor]

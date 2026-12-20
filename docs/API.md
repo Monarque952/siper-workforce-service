@@ -6,28 +6,31 @@ The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints.
 
 Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.
 
-| Path under /api/v1 | GET | POST |
-|---|---|---|
-| /establishments | Allowed establishments | Create an establishment |
-| /departments | Organization departments | Create a department |
-| /positions | Organization positions | Create a position |
-| /employees | Visible employees, optionally filtered by establishmentId | Create an active directory record |
-| /employees/{id} | Visible directory record | — |
-| /memberships | Organization memberships | Create a membership |
-| /memberships/{id} | — | Update or revoke a membership |
-| /contracts | Visible employment contracts | Create a contract |
-| /contracts/{id} | — | Update status or end date |
-| /attendance | Visible attendance records | Create an attendance record |
-| /attendance/{id} | — | Correct an attendance record |
-| /leave-requests | Visible leave requests | Create a pending leave request |
-| /leave-requests/{id} | — | Decide or cancel a request |
-| /dependents | Visible sensitive dependent records | Create a dependent record |
-| /dependents/{id} | — | Update a dependent record |
-| /reports/workforce-summary | Scoped workforce counts | — |
+| Path under /api/v1 | GET | POST | PATCH |
+|---|---|---|---|
+| /organization | Selected organization | — | Rename |
+| /establishments | Allowed establishments | Create an establishment | — |
+| /departments | Organization departments | Create a department | — |
+| /positions | Organization positions | Create a position | — |
+| /establishments/{id}, /departments/{id}, /positions/{id} | — | — | Rename |
+| /employees | Visible employees, optionally filtered by establishmentId | Create an active directory record | — |
+| /employees/{id} | Visible employee detail | — | Update profile, assignment or status |
+| /memberships | Organization memberships | Create a membership | — |
+| /memberships/{id} | One membership | — | Update or revoke a membership |
+| /contracts | Visible employment contracts | Create a contract | — |
+| /contracts/{id} | One visible contract | — | Update status or end date |
+| /attendance | Visible attendance records | Create an attendance record | — |
+| /attendance/{id} | One visible attendance record | — | Correct an attendance record |
+| /leave-requests | Visible leave requests | Create a pending leave request | — |
+| /leave-requests/{id} | One visible leave request | — | Decide or cancel a request |
+| /dependents | Visible sensitive dependent records | Create a dependent record | — |
+| /dependents/{id} | One visible dependent record | — | Update a dependent record |
+| /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
 - Employee operations require `hr:employees:read` or `hr:employees:write` respectively. New employees require an establishment within the caller's scope. Department and position are optional and must belong to the same organization. Only members with organization-wide access can see unassigned records.
 - Directory results contain ID, employee number, first and last names, employment status and assignment IDs. Membership links, contacts, birth dates, contracts and dependents are excluded.
+- Individual employee detail returns the explicitly selected contact and birth-date fields; list responses remain directory-safe.
 - Membership administration requires `hr:admin` and organization-wide establishment access. It manages the SIPER-owned organization grant using the exact issuer and subject pair. A membership can belong to an operator without an employee record. Setting `active=false` revokes SIPER access while retaining the global identity and employee record.
 - Contract reads require `hr:contracts:read`. Creation and updates require `hr:contracts:write` and access to the employee's establishment. Dates use `YYYY-MM-DD`, the end date cannot precede the start date, and directory fields are included without exposing contact or dependent data. Contract creation is idempotent.
 - Attendance reads require `hr:attendance:read`. Creation and corrections require `hr:attendance:write` and access to the employee's establishment. A record has one calendar day per employee, optional check-in and check-out timestamps, a status and a note. Check-out cannot precede check-in. Attendance creation is idempotent.
@@ -38,6 +41,8 @@ Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on ever
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.
 - PATCH requests require at least one mutable field; an empty object is rejected with 400.
+
+There are deliberately no hard-delete endpoints for HR records. Employee status, membership revocation, contract termination and leave cancellation preserve referential history. Catalog records are rename-only once referenced. Organization creation/provisioning is a platform bootstrap concern and is not exposed through a tenant-selected business route.
 
 ## Synthetic walkthrough in PowerShell
 

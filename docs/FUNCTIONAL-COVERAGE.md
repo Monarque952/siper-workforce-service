@@ -1,0 +1,27 @@
+# SIPER functional coverage
+
+This matrix distinguishes the initial SIPER workforce perimeter from larger HR-suite features. “Complete” means the operation is exposed, scoped, validated, documented and exercised by the synthetic smoke suite.
+
+| Area | Supported operations | State |
+|---|---|---|
+| Organization | Read selected organization; rename with organization-wide administration | Complete |
+| Catalogs | List and create establishments, departments and positions; rename existing records | Complete |
+| Employees | Scoped list and detail; create; update profile, assignment and status; archive through status | Complete |
+| Memberships | List and detail; create idempotently; assign permissions and establishment grants; activate/revoke | Complete |
+| Contracts | List, detail and create idempotently; update end date/status; terminate without deletion | Complete |
+| Attendance | Filtered list and detail; create idempotently; correct check-in/out, status and notes | Complete |
+| Leave | Filtered-overlap list and detail; create idempotently; approve, reject or cancel through explicit transitions | Complete |
+| Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile | Complete |
+| Reports | Establishment-scoped workforce summary counts | Complete |
+| Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, OpenAPI, migrations, CI and release packaging | Complete |
+
+## Intentional boundaries
+
+- Hard deletes are not exposed for HR records. History is preserved through employee status, membership revocation, contract termination and leave cancellation. Catalogs are rename-only after creation.
+- Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
+- Payroll, recruiting, onboarding, performance, training, shift planning, leave allocations/policies/holidays, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the initial SIPER workforce perimeter. They are extension modules, not silently missing CRUD operations.
+- Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.
+
+## Verification
+
+The `scripts/smoke.ts` journey exercises each complete area, including cross-tenant denial, establishment filtering, idempotent replay/conflict, detail reads, profile/catalog updates, leave overlap filtering and invalid transition denial. GitHub CI additionally applies the PostgreSQL migrations, compiles the service, lints OpenAPI and runs the smoke journey.

@@ -12,8 +12,8 @@ The percentages below use a fixed product weighting. They describe implementatio
 |---|---:|---:|---:|---|
 | Service foundation and error handling | 10% | 100% | 10% | Fastify server, public health, correlation IDs, public errors |
 | Auth adapter boundary | 15% | 100% | 15% | JWT verifier, issuer/audience/client checks, local principal mapping; live Auth qualification remains an operational gate |
-| Organizations and catalogs | 10% | 100% | 10% | Organizations, establishments, departments, positions, scoped permissions |
-| Employee directory | 15% | 100% | 15% | Create, list, lookup, establishment filtering and idempotency |
+| Organizations and catalogs | 10% | 100% | 10% | Selected organization read/rename plus establishment, department and position lifecycle |
+| Employee directory | 15% | 100% | 15% | Create, list, detail, scoped updates, profile fields, status lifecycle and idempotency |
 | Membership administration | 10% | 100% | 10% | Create, list, scope, update and revoke local organization memberships |
 | Contracts | 10% | 100% | 10% | Create, list, scoped access, date validation, idempotency and status updates |
 | Attendance and absences | 10% | 100% | 10% | Create, list, establishment scoping, date filtering, idempotency and corrections |
@@ -38,6 +38,9 @@ The percentages below use a fixed product weighting. They describe implementatio
 - leave creation, filtered listing and decision transitions.
 - dependent creation, sensitive listing and eligibility updates.
 - scoped workforce summary counts.
+- organization and catalog detail/update operations.
+- employee profile, assignment and status updates.
+- individual detail reads for memberships, contracts, attendance, leave and dependents.
 
 ## Next increments
 
