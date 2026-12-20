@@ -345,7 +345,7 @@ try {
   const calendar = await calendarCreated.json() as { id: string };
   const holidayCreated = await fetch(`${demo.url}/api/v1/holiday-calendars/${calendar.id}/holidays`, {
     method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `holiday-${startedAt}`), "Content-Type": "application/json" },
-    body: JSON.stringify({ date: "2026-03-10", name: "Synthetic public holiday" })
+    body: JSON.stringify({ date: "2026-03-10", name: "Synthetic public holiday", recurring: true })
   });
   assert.equal(holidayCreated.status, 201);
   const holiday = await holidayCreated.json() as { id: string };
@@ -368,6 +368,22 @@ try {
   });
   assert.equal(calendarLeaveApproved.status, 200);
   assert.equal((await calendarLeaveApproved.json() as { status: string }).status, "APPROVED");
+  const nextYearBalanceCreated = await fetch(`${demo.url}/api/v1/leave-balances`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `balance-next-year-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, policyId: policy.id, year: 2027, allocatedDays: 25 }) });
+  assert.equal(nextYearBalanceCreated.status, 201);
+  const nextYearBalance = await nextYearBalanceCreated.json() as { id: string };
+  const recurringLeaveCreated = await fetch(`${demo.url}/api/v1/leave-requests`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `recurring-leave-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, type: "ANNUAL", startDate: "2027-03-10", endDate: "2027-03-11", holidayCalendarId: calendar.id, reason: "Recurring holiday aware leave" })
+  });
+  assert.equal(recurringLeaveCreated.status, 201);
+  const recurringLeave = await recurringLeaveCreated.json() as { id: string };
+  const recurringLeaveApproved = await fetch(`${demo.url}/api/v1/leave-requests/${recurringLeave.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" })
+  });
+  assert.equal(recurringLeaveApproved.status, 200);
+  const nextYearBalanceDetail = await fetch(`${demo.url}/api/v1/leave-balances/${nextYearBalance.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(nextYearBalanceDetail.status, 200);
+  assert.equal((await nextYearBalanceDetail.json() as { usedDays: number }).usedDays, 1);
 
   const scheduleCreated = await fetch(`${demo.url}/api/v1/work-schedules`, {
     method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-${startedAt}`), "Content-Type": "application/json" },

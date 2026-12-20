@@ -691,6 +691,23 @@ async function ensureLeaveDoesNotOverlap(db: Db, organizationId: string, employe
   if (overlap) throw new ApiError(409, "leave_overlap");
 }
 
+async function countLeaveDays(db: Db, calendarId: string | null, startDate: Date, endDate: Date) {
+  const total = Math.floor((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
+  if (!calendarId) return total;
+  const holidays = await db.holiday.findMany({
+    where: { calendarId, OR: [{ recurring: false, date: { gte: startDate, lte: endDate } }, { recurring: true }] },
+    select: { date: true, recurring: true }
+  });
+  const exact = new Set(holidays.filter(holiday => !holiday.recurring).map(holiday => holiday.date.toISOString().slice(0, 10)));
+  const recurring = new Set(holidays.filter(holiday => holiday.recurring).map(holiday => holiday.date.toISOString().slice(5, 10)));
+  let excluded = 0;
+  for (let cursor = new Date(startDate); cursor <= endDate; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    const iso = cursor.toISOString().slice(0, 10);
+    if (exact.has(iso) || recurring.has(iso.slice(5, 10))) excluded += 1;
+  }
+  return Math.max(0, total - excluded);
+}
+
 export async function updateLeaveRequest(db: Db, access: Access, leaveId: string,
   input: z.infer<typeof leavePatch>) {
   const current = await db.leaveRequest.findFirst({
@@ -706,11 +723,7 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   if (input.status === "APPROVED") {
     await ensureLeaveDoesNotOverlap(db, access.organizationId, current.employeeId, current.startDate, current.endDate, leaveId);
   }
-  let days = Math.floor((current.endDate.getTime() - current.startDate.getTime()) / 86_400_000) + 1;
-  if (current.holidayCalendarId) {
-    const holidays = await db.holiday.findMany({ where: { calendarId: current.holidayCalendarId, date: { gte: current.startDate, lte: current.endDate } }, select: { id: true } });
-    days -= holidays.length;
-  }
+  const days = await countLeaveDays(db, current.holidayCalendarId, current.startDate, current.endDate);
   const year = current.startDate.getUTCFullYear();
   const balance = await db.leaveBalance.findFirst({
     where: { organizationId: access.organizationId, employeeId: current.employeeId, year, policy: { type: current.type, active: true } },
