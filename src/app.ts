@@ -27,6 +27,7 @@ import { createOvertimeRule, deleteOvertimeRule, overtimeRule, overtimeRuleInput
 import { createTeleworkDeclaration, createTeleworkPolicy, deleteTeleworkDeclaration, deleteTeleworkPolicy, teleworkDeclaration, teleworkDeclarationInput, teleworkDeclarationPage, teleworkDeclarations, teleworkPolicies, teleworkPolicy, teleworkPolicyInput, teleworkPolicyPage, teleworkPolicyPatch, teleworkDeclarationPatch, updateTeleworkDeclaration, updateTeleworkPolicy } from "./telework.js";
 import { accrualRun, accrualRunInput, accrualRunPage, accrualRuns, createAccrualRun } from "./leave_accrual.js";
 import { createShift, createShiftAssignment, deleteShift, deleteShiftAssignment, shift, shiftAssignment, shiftAssignmentInput, shiftAssignmentPage, shiftAssignmentPatch, shiftAssignments, shiftInput, shiftPage, shiftPatch, shifts, updateShift, updateShiftAssignment } from "./shifts.js";
+import { createGoal, createReview, deleteGoal, deleteReview, goal, goalInput, goalPage, goals, goalPatch, review, reviewInput, reviewPage, reviews, reviewPatch, updateGoal, updateReview } from "./performance.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -83,7 +84,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "leave-accrual-runs", "holiday-calendars", "work-schedules", "work-schedule-assignments", "work-shifts", "work-shift-assignments", "overtime-rules", "telework-policies", "telework-declarations", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "leave-accrual-runs", "holiday-calendars", "work-schedules", "work-schedule-assignments", "work-shifts", "work-shift-assignments", "overtime-rules", "telework-policies", "telework-declarations", "performance-goals", "performance-reviews", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -307,6 +308,16 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/work-shift-assignments/:id", request => scoped(request, "hr:time:read", (tx, access) => shiftAssignment(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/work-shift-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => updateShiftAssignment(tx, access, id.parse(request.params.id), shiftAssignmentPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/work-shift-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteShiftAssignment(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/performance-goals", request => scoped(request, "hr:performance:read", (tx, access) => goals(tx, access, goalPage.parse(request.query))));
+  app.post("/api/v1/performance-goals", async (request, reply) => { const created = await scoped(request, "hr:performance:write", (tx, access) => createGoal(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), goalInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/performance-goals/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/performance-goals/:id", request => scoped(request, "hr:performance:read", (tx, access) => goal(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/performance-goals/:id", request => scoped(request, "hr:performance:write", (tx, access) => updateGoal(tx, access, id.parse(request.params.id), goalPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/performance-goals/:id", request => scoped(request, "hr:performance:write", (tx, access) => deleteGoal(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/performance-reviews", request => scoped(request, "hr:performance:read", (tx, access) => reviews(tx, access, reviewPage.parse(request.query))));
+  app.post("/api/v1/performance-reviews", async (request, reply) => { const created = await scoped(request, "hr:performance:write", (tx, access) => createReview(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), reviewInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/performance-reviews/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/performance-reviews/:id", request => scoped(request, "hr:performance:read", (tx, access) => review(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/performance-reviews/:id", request => scoped(request, "hr:performance:write", (tx, access) => updateReview(tx, access, id.parse(request.params.id), reviewPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/performance-reviews/:id", request => scoped(request, "hr:performance:write", (tx, access) => deleteReview(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/holiday-calendars", request => scoped(request, "hr:organization:read", (tx, access) => calendars(tx, access, calendarPage.parse(request.query))));
   app.post("/api/v1/holiday-calendars", async (request, reply) => { const created = await scoped(request, "hr:organization:write", (tx, access) => createCalendar(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), calendarInput.parse(request.body))); return reply.code(201).send(created); });
   app.get<{ Params: { id: string } }>("/api/v1/holiday-calendars/:id", request => scoped(request, "hr:organization:read", (tx, access) => calendar(tx, access, id.parse(request.params.id))));

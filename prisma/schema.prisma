@@ -38,6 +38,8 @@ model Organization {
   teleworkDeclarations TeleworkDeclaration[]
   workShifts       WorkShift[]
   shiftAssignments WorkShiftAssignment[]
+  performanceGoals PerformanceGoal[]
+  performanceReviews PerformanceReview[]
 }
 
 model Establishment {
@@ -154,6 +156,20 @@ enum TeleworkStatus {
 enum ShiftAssignmentStatus {
   PLANNED
   COMPLETED
+  CANCELLED
+}
+
+enum PerformanceGoalStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PerformanceReviewStatus {
+  DRAFT
+  SUBMITTED
+  ACKNOWLEDGED
   CANCELLED
 }
 
@@ -324,6 +340,45 @@ model WorkShiftAssignment {
 
   @@unique([organizationId, employeeId, workDate])
   @@index([organizationId, workDate, status])
+}
+
+model PerformanceGoal {
+  id             String               @id @default(uuid())
+  organizationId String
+  employeeId     String
+  title          String
+  description    String?
+  dueDate        DateTime?            @db.Date
+  progressPercent Int                 @default(0)
+  status         PerformanceGoalStatus @default(DRAFT)
+  completedAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee              @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, status, id])
+  @@index([organizationId, dueDate])
+}
+
+model PerformanceReview {
+  id             String                @id @default(uuid())
+  organizationId String
+  employeeId     String
+  periodStart    DateTime              @db.Date
+  periodEnd      DateTime              @db.Date
+  status         PerformanceReviewStatus @default(DRAFT)
+  rating         Int?
+  feedback       String?
+  submittedAt    DateTime?
+  acknowledgedAt DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee               @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, employeeId, periodStart, periodEnd])
+  @@index([organizationId, employeeId, status, id])
 }
 
 model ExternalIdentity {
@@ -678,6 +733,8 @@ model Employee {
   scheduleAssignments WorkScheduleAssignment[]
   teleworkDeclarations TeleworkDeclaration[]
   shiftAssignments WorkShiftAssignment[]
+  performanceGoals PerformanceGoal[]
+  performanceReviews PerformanceReview[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)

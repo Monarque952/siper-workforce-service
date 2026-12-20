@@ -72,6 +72,10 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /telework-policies/{id} | One telework policy | — | Correct thresholds or allowed locations | Deactivate |
 | /telework-declarations | Employee telework declarations | Create a declaration | — | Reject |
 | /telework-declarations/{id} | One telework declaration | — | Submit, approve or reject | Lifecycle rejection |
+| /performance-goals | Employee performance goals | Create a goal | — | Cancel |
+| /performance-goals/{id} | One performance goal | — | Progress or lifecycle | Cancel |
+| /performance-reviews | Employee performance reviews | Create a review | — | Cancel |
+| /performance-reviews/{id} | One performance review | — | Submit or acknowledge | Cancel |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -101,6 +105,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - Overtime rules use `hr:time:read/write`. A rule defines weekly and optional daily minute thresholds plus a multiplier percentage. `GET /time-summaries` calculates approved, regular and overtime minutes for an employee/date range; explicitly marked `OVERTIME` entries and threshold excess are separated, without modifying source entries.
 - Telework uses `hr:time:read/write`. Policies define allowed locations, approval requirement and a weekly day limit. Declarations follow `DRAFT → SUBMITTED → APPROVED/REJECTED`; approving beyond the weekly limit returns `409 telework_weekly_limit`. When approval is required, a `TELEWORK` time entry needs an approved declaration for the same employee and date.
 - Shifts use `hr:time:read/write`. Templates define timezone and local start/end/break minutes. An employee can have at most one assignment per date; assignments transition `PLANNED → COMPLETED/CANCELLED`, and completed assignments are immutable.
+- Performance uses `hr:performance:read/write`. Goals transition `DRAFT → ACTIVE → COMPLETED/CANCELLED`; completion requires `progressPercent=100`. Reviews transition `DRAFT → SUBMITTED → ACKNOWLEDGED`; acknowledged reviews are immutable and feedback remains establishment-scoped.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.
