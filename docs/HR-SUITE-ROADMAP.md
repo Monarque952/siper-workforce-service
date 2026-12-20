@@ -170,7 +170,7 @@ This prevents the original 100% delivery indicator from hiding the newly approve
 
 | Phase | Status | Evidence |
 |---|---|---|
-| 0 — platform foundations | In progress | Audit and transactional outbox are migrated and attached to every successful business write; workflow, notifications, files, jobs and CI gates remain to deliver. |
+| 0 — platform foundations | In progress | Audit, transactional outbox and the API rate-limit baseline are delivered; workflow, notifications, files, jobs, shared-store limiting and remaining CI gates remain to deliver. |
 | 1 — recruiting and employee lifecycle | Planned | Not started; contract design follows the Phase 0 conventions. |
 | 2 — time, schedules and leave administration | Planned | Existing attendance and leave requests are the compatibility baseline. |
 | 3 — talent and development | Planned | Not started. |
