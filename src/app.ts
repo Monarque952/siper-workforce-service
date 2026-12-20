@@ -7,6 +7,12 @@ import type { Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import { recordMutation } from "./platform.js";
 import {
+  application, applicationInput, applicationPage, applicationPatch, applications, candidate, candidateInput,
+  candidatePage, candidatePatch, candidates, createApplication, createCandidate, createRequisition,
+  deleteApplication, deleteCandidate, deleteRequisition, requisition, requisitionInput, requisitionPage,
+  requisitionPatch, requisitions, updateApplication, updateCandidate, updateRequisition
+} from "./recruiting.js";
+import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
   employeePage, employees, contractInput, contractPage, contractPatch, id, idempotencyKey,
@@ -62,7 +68,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -218,6 +224,22 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
       deleteDependent(tx, access, id.parse(request.params.id))));
   app.get("/api/v1/reports/workforce-summary", request => scoped(request, "hr:reports:read",
     (tx, access) => workforceSummary(tx, access)));
+
+  app.get("/api/v1/recruiting/requisitions", request => scoped(request, "hr:recruiting:read", (tx, access) => requisitions(tx, access, requisitionPage.parse(request.query))));
+  app.post("/api/v1/recruiting/requisitions", async (request, reply) => { const created = await scoped(request, "hr:recruiting:write", (tx, access) => createRequisition(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), requisitionInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/recruiting/requisitions/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/recruiting/requisitions/:id", request => scoped(request, "hr:recruiting:read", (tx, access) => requisition(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/recruiting/requisitions/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => updateRequisition(tx, access, id.parse(request.params.id), requisitionPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/recruiting/requisitions/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => deleteRequisition(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/recruiting/candidates", request => scoped(request, "hr:recruiting:read", (tx, access) => candidates(tx, access, candidatePage.parse(request.query))));
+  app.post("/api/v1/recruiting/candidates", async (request, reply) => { const created = await scoped(request, "hr:recruiting:write", (tx, access) => createCandidate(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), candidateInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/recruiting/candidates/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/recruiting/candidates/:id", request => scoped(request, "hr:recruiting:read", (tx, access) => candidate(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/recruiting/candidates/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => updateCandidate(tx, access, id.parse(request.params.id), candidatePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/recruiting/candidates/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => deleteCandidate(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/recruiting/applications", request => scoped(request, "hr:recruiting:read", (tx, access) => applications(tx, access, applicationPage.parse(request.query))));
+  app.post("/api/v1/recruiting/applications", async (request, reply) => { const created = await scoped(request, "hr:recruiting:write", (tx, access) => createApplication(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), applicationInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/recruiting/applications/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/recruiting/applications/:id", request => scoped(request, "hr:recruiting:read", (tx, access) => application(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/recruiting/applications/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => updateApplication(tx, access, id.parse(request.params.id), applicationPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/recruiting/applications/:id", request => scoped(request, "hr:recruiting:write", (tx, access) => deleteApplication(tx, access, id.parse(request.params.id))));
   return app;
 }
 

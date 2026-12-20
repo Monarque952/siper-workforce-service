@@ -27,6 +27,12 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /leave-requests/{id} | One visible leave request | — | Decide or cancel a request | Cancel |
 | /dependents | Visible sensitive dependent records | Create a dependent record | — |
 | /dependents/{id} | One visible dependent record | — | Update a dependent record | Logical delete |
+| /recruiting/requisitions | Requisition page | Create a draft requisition | — |
+| /recruiting/requisitions/{id} | One requisition | — | Update or transition state | Cancel |
+| /recruiting/candidates | Candidate page | Create a candidate | — |
+| /recruiting/candidates/{id} | One candidate | — | Update profile or state | Archive |
+| /recruiting/applications | Application page | Create an application | — |
+| /recruiting/applications/{id} | One application | — | Update pipeline state | Withdraw |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -42,6 +48,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - A pending or approved leave cannot overlap another pending or approved leave for the same employee. Conflicting creation or approval returns `409 leave_overlap`.
 - Dependent reads require `hr:dependents:read`. Creation and updates require `hr:dependents:write` and access to the employee's establishment. These fields are intentionally excluded from employee directory responses. Dependent creation is idempotent and eligibility is maintained explicitly.
 - The workforce summary requires `hr:reports:read`. It returns counts by employee status, active contracts, pending leave requests and eligible dependents within the caller's establishment scope. It never returns dependent names or birth dates.
+- Recruiting requires `hr:recruiting:read` or `hr:recruiting:write`. Requisitions transition from `DRAFT` to `OPEN`/`CANCELLED`, `OPEN` to `PAUSED`/`FILLED`/`CANCELLED`, and `PAUSED` to `OPEN`/`CANCELLED`. Applications transition through `APPLIED`, `SCREENING`, `INTERVIEW`, `OFFERED`, `HIRED`, `REJECTED` or `WITHDRAWN`; terminal states cannot be reopened. Candidate archival and requisition/application cancellation are lifecycle operations.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

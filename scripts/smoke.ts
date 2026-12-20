@@ -211,6 +211,36 @@ try {
   });
   assert.equal(leaveInvalidTransition.status, 409);
 
+  const requisitionPayload = { title: "Synthetic backend engineer", description: "Recruiting smoke journey" };
+  const requisitionCreated = await fetch(`${demo.url}/api/v1/recruiting/requisitions`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `requisition-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify(requisitionPayload)
+  });
+  assert.equal(requisitionCreated.status, 201);
+  const requisition = await requisitionCreated.json() as { id: string };
+  const requisitionDetail = await fetch(`${demo.url}/api/v1/recruiting/requisitions/${requisition.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(requisitionDetail.status, 200);
+  assert.equal((await requisitionDetail.json() as { status: string }).status, "DRAFT");
+  const requisitionOpened = await fetch(`${demo.url}/api/v1/recruiting/requisitions/${requisition.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "OPEN" })
+  });
+  assert.equal(requisitionOpened.status, 200);
+  const candidatePayload = { firstName: "Ada", lastName: "Candidate", email: `ada-${startedAt}@example.test`, source: "synthetic" };
+  const candidateCreated = await fetch(`${demo.url}/api/v1/recruiting/candidates`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `candidate-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify(candidatePayload)
+  });
+  assert.equal(candidateCreated.status, 201);
+  const candidate = await candidateCreated.json() as { id: string };
+  const applicationCreated = await fetch(`${demo.url}/api/v1/recruiting/applications`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `application-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ requisitionId: requisition.id, candidateId: candidate.id })
+  });
+  assert.equal(applicationCreated.status, 201);
+  const application = await applicationCreated.json() as { id: string };
+  const applicationScreened = await fetch(`${demo.url}/api/v1/recruiting/applications/${application.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SCREENING" })
+  });
+  assert.equal(applicationScreened.status, 200);
+  assert.equal((await applicationScreened.json() as { status: string }).status, "SCREENING");
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);

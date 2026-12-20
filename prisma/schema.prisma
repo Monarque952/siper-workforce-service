@@ -18,6 +18,9 @@ model Organization {
   employees      Employee[]
   auditEvents    AuditEvent[]
   outboxEvents   OutboxEvent[]
+  requisitions   JobRequisition[]
+  candidates     Candidate[]
+  applications   Application[]
 }
 
 model Establishment {
@@ -47,6 +50,29 @@ enum OutboxStatus {
   PROCESSING
   DELIVERED
   FAILED
+}
+
+enum RequisitionStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  FILLED
+  CANCELLED
+}
+
+enum CandidateStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
 }
 
 model ExternalIdentity {
@@ -143,6 +169,62 @@ model OutboxEvent {
 
   @@index([status, nextAttemptAt])
   @@index([organizationId, createdAt])
+}
+
+model JobRequisition {
+  id             String            @id @default(uuid())
+  organizationId String
+  title          String
+  description    String?
+  departmentId   String?
+  positionId     String?
+  status         RequisitionStatus @default(DRAFT)
+  openedAt       DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  applications   Application[]
+
+  @@index([organizationId, status, id])
+}
+
+model Candidate {
+  id             String            @id @default(uuid())
+  organizationId String
+  firstName      String
+  lastName       String
+  email          String
+  phone          String?
+  source         String?
+  status         CandidateStatus   @default(ACTIVE)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  archivedAt     DateTime?
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  applications   Application[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId, status, id])
+}
+
+model Application {
+  id             String            @id @default(uuid())
+  organizationId String
+  requisitionId  String
+  candidateId    String
+  status         ApplicationStatus @default(APPLIED)
+  notes          String?
+  appliedAt      DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requisition    JobRequisition   @relation(fields: [requisitionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  candidate      Candidate        @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, requisitionId, candidateId])
+  @@index([organizationId, status, id])
+  @@index([organizationId, candidateId, id])
 }
 
 model Employee {

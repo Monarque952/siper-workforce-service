@@ -1158,6 +1158,36 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/recruiting/requisitions:
+    get:
+      operationId: listRecruitingRequisitions
+      summary: List recruiting requisitions
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses: { '200': { description: Requisition page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } }
+    post:
+      operationId: createRecruitingRequisition
+      summary: Create a recruiting requisition
+      parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }
+      responses: { '201': { description: Created requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } }
+  /api/v1/recruiting/requisitions/{id}:
+    get: { operationId: getRecruitingRequisition, summary: Get a recruiting requisition, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateRecruitingRequisition, summary: Update requisition, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: cancelRecruitingRequisition, summary: Cancel requisition, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Cancelled requisition, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/candidates:
+    get: { operationId: listRecruitingCandidates, summary: List candidates, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Candidate page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createRecruitingCandidate, summary: Create a candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/candidates/{id}:
+    get: { operationId: getRecruitingCandidate, summary: Get a candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateRecruitingCandidate, summary: Update candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: archiveRecruitingCandidate, summary: Archive candidate, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Archived candidate, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/applications:
+    get: { operationId: listRecruitingApplications, summary: List applications, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Application page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
+    post: { operationId: createRecruitingApplication, summary: Create an application, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/recruiting/applications/{id}:
+    get: { operationId: getRecruitingApplication, summary: Get an application, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+    patch: { operationId: updateRecruitingApplication, summary: Update application status, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+    delete: { operationId: withdrawRecruitingApplication, summary: Withdraw application, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Withdrawn application, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
 components:
   securitySchemes:
     bearerAuth:
@@ -1186,6 +1216,11 @@ components:
       required: true
       description: Unique per membership and resource collection. Repeat with the same normalized payload to recover the original ID.
       schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
   responses:
     BadRequest:
       description: Invalid JSON, header, parameter or field
@@ -1229,6 +1264,22 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
     Id: { type: string, format: uuid }
+    RecruitingInput:
+      type: object
+      additionalProperties: true
+      description: Resource-specific recruiting input validated by the selected endpoint.
+    RecruitingResource:
+      type: object
+      additionalProperties: true
+      required: [id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+    RecruitingPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RecruitingResource' } }
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
     OptionalId: { type: [string, 'null'], format: uuid }
     Name: { type: string, minLength: 1, maxLength: 120 }
     Error:
