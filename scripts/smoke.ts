@@ -129,6 +129,10 @@ try {
   });
   assert.equal(contractCreated.status, 201);
   const contract = await contractCreated.json() as { id: string };
+  const overlappingContract = await fetch(`${demo.url}/api/v1/contracts`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `contract-overlap-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify(contractPayload)
+  });
+  assert.equal(overlappingContract.status, 409);
   const contractDetail = await fetch(`${demo.url}/api/v1/contracts/${contract.id}`, { headers: headers(demo.reader, demo.organizationId) });
   assert.equal(contractDetail.status, 200);
   const contractReplay = await fetch(`${demo.url}/api/v1/contracts`, {
@@ -183,6 +187,10 @@ try {
   });
   assert.equal(leaveCreated.status, 201);
   const leave = await leaveCreated.json() as { id: string };
+  const overlappingLeave = await fetch(`${demo.url}/api/v1/leave-requests`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `leave-overlap-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ ...leavePayload, reason: "Overlapping request" })
+  });
+  assert.equal(overlappingLeave.status, 409);
   const leaveDetail = await fetch(`${demo.url}/api/v1/leave-requests/${leave.id}`, { headers: headers(demo.reader, demo.organizationId) });
   assert.equal(leaveDetail.status, 200);
   const leaveList = await fetch(`${demo.url}/api/v1/leave-requests?status=PENDING`, { headers: headers(demo.reader, demo.organizationId) });

@@ -8,9 +8,9 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Catalogs | List and create establishments, departments and positions; rename, activate/deactivate existing records | Complete |
 | Employees | Scoped list and detail; create; update profile, assignment and status; archive and restore through lifecycle state | Complete |
 | Memberships | List and detail; create idempotently; assign permissions and establishment grants; activate/revoke | Complete |
-| Contracts | List, detail and create idempotently; update end date/status; terminate without deletion | Complete |
+| Contracts | List, detail and create idempotently; update end date/status; reject overlapping active history; terminate without deletion | Complete |
 | Attendance | Filtered list and detail; create idempotently; correct check-in/out, status and notes; logical delete | Complete |
-| Leave | Filtered-overlap list and detail; create idempotently; approve, reject or cancel through explicit transitions | Complete |
+| Leave | Filtered-overlap list and detail; reject overlapping active requests; create idempotently; approve, reject or cancel through explicit transitions | Complete |
 | Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile; logical delete | Complete |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |

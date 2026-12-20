@@ -33,13 +33,15 @@ jobs:
         run: npm run api:lint
       - name: Run synthetic authorization smoke checks
         run: npm run ci:smoke
+      - name: Verify Auth token contract
+        run: npm run test:auth-contract
       - name: Audit production dependencies
         run: npm audit --omit=dev --omit=peer --omit=optional --audit-level=high
       - name: Package application
         shell: bash
         run: |
           mkdir -p artifact
-          cp -R dist prisma package.json package-lock.json README.md LICENSE .env.example docs openapi artifact/
+          cp -R dist prisma scripts package.json package-lock.json README.md LICENSE .env.example docs openapi artifact/
           tar -czf siper-workforce-service-${GITHUB_REF_NAME}.tar.gz -C artifact .
       - name: Upload release artifact
         uses: actions/upload-artifact@v4

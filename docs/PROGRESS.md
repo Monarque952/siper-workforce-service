@@ -45,5 +45,6 @@ The percentages below use a fixed product weighting. They describe implementatio
 ## Next increments
 
 1. Qualify the live Monarque Auth contract and operational readiness.
+2. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
 
 The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.

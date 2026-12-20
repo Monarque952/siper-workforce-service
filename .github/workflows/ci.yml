@@ -57,5 +57,7 @@ jobs:
         run: npm run api:lint
       - name: Run synthetic authorization smoke checks
         run: npm run ci:smoke
+      - name: Verify Auth token contract
+        run: npm run test:auth-contract
       - name: Audit production dependencies
         run: npm audit --omit=dev --omit=peer --omit=optional --audit-level=high

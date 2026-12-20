@@ -518,6 +518,8 @@ export function createContract(db: Db, access: Access, key: string, input: z.inf
   return createOnce(db, access, "contracts", key, input, async resourceId => {
     const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
     if (!target) throw new ApiError(422, "invalid_reference");
+    await ensureContractDoesNotOverlap(db, access.organizationId, input.employeeId,
+      new Date(`${input.startDate}T00:00:00.000Z`), input.endDate ? new Date(`${input.endDate}T00:00:00.000Z`) : null);
     await db.contract.create({
       data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
         type: input.type, startDate: new Date(`${input.startDate}T00:00:00.000Z`),
@@ -526,12 +528,27 @@ export function createContract(db: Db, access: Access, key: string, input: z.inf
   });
 }
 
+async function ensureContractDoesNotOverlap(db: Db, organizationId: string, employeeId: string,
+  startDate: Date, endDate: Date | null, exceptId?: string) {
+  const overlap = await db.contract.findFirst({
+    where: { organizationId, employeeId, id: exceptId ? { not: exceptId } : undefined,
+      status: { in: ["ACTIVE", "EXPIRED"] }, startDate: { lte: endDate ?? new Date("9999-12-31T00:00:00.000Z") },
+      OR: [{ endDate: null }, { endDate: { gte: startDate } }] }, select: { id: true }
+  });
+  if (overlap) throw new ApiError(409, "contract_overlap");
+}
+
 export async function updateContract(db: Db, access: Access, contractId: string,
   input: z.infer<typeof contractPatch>) {
-  const current = await db.contract.findFirst({ where: { id: contractId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { startDate: true } });
+  const current = await db.contract.findFirst({ where: { id: contractId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { startDate: true, employeeId: true, endDate: true, status: true } });
   if (!current) throw new ApiError(404, "not_found");
   if (input.endDate && input.endDate < current.startDate.toISOString().slice(0, 10)) {
     throw new ApiError(400, "invalid_request");
+  }
+  const nextStatus = input.status ?? current.status;
+  const nextEndDate = input.endDate === undefined ? current.endDate : input.endDate ? new Date(`${input.endDate}T00:00:00.000Z`) : null;
+  if (nextStatus !== "TERMINATED") {
+    await ensureContractDoesNotOverlap(db, access.organizationId, current.employeeId, current.startDate, nextEndDate, contractId);
   }
   const row = await db.contract.update({
     where: { id: contractId },
@@ -653,6 +670,8 @@ export function createLeaveRequest(db: Db, access: Access, key: string, input: z
   return createOnce(db, access, "leave-requests", key, input, async resourceId => {
     const target = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeScope(access) }, select: { id: true } });
     if (!target) throw new ApiError(422, "invalid_reference");
+    await ensureLeaveDoesNotOverlap(db, access.organizationId, input.employeeId,
+      new Date(`${input.startDate}T00:00:00.000Z`), new Date(`${input.endDate}T00:00:00.000Z`));
     await db.leaveRequest.create({
       data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
         type: input.type, startDate: new Date(`${input.startDate}T00:00:00.000Z`),
@@ -661,10 +680,21 @@ export function createLeaveRequest(db: Db, access: Access, key: string, input: z
   });
 }
 
+async function ensureLeaveDoesNotOverlap(db: Db, organizationId: string, employeeId: string,
+  startDate: Date, endDate: Date, exceptId?: string) {
+  const overlap = await db.leaveRequest.findFirst({
+    where: { organizationId, employeeId, id: exceptId ? { not: exceptId } : undefined,
+      status: { in: ["PENDING", "APPROVED"] }, startDate: { lte: endDate }, endDate: { gte: startDate } },
+    select: { id: true }
+  });
+  if (overlap) throw new ApiError(409, "leave_overlap");
+}
+
 export async function updateLeaveRequest(db: Db, access: Access, leaveId: string,
   input: z.infer<typeof leavePatch>) {
   const current = await db.leaveRequest.findFirst({
-    where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) }, select: { status: true }
+    where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) },
+    select: { status: true, employeeId: true, startDate: true, endDate: true }
   });
   if (!current) throw new ApiError(404, "not_found");
   const transitions: Record<string, string[]> = {
@@ -672,6 +702,9 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
     APPROVED: ["APPROVED", "CANCELLED"], REJECTED: ["REJECTED"], CANCELLED: ["CANCELLED"]
   };
   if (!transitions[current.status]?.includes(input.status)) throw new ApiError(409, "invalid_status_transition");
+  if (input.status === "APPROVED") {
+    await ensureLeaveDoesNotOverlap(db, access.organizationId, current.employeeId, current.startDate, current.endDate, leaveId);
+  }
   const row = await db.leaveRequest.update({
     where: { id: leaveId }, data: { status: input.status, reason: input.reason === undefined ? undefined : input.reason }, select: leaveSelect
   });

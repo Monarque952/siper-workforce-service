@@ -38,6 +38,8 @@ SIPER is autonomous and does not depend on a particular client application or fr
 - [API and local walkthrough](docs/API.md)
 - [OpenAPI contract](openapi/openapi.yaml)
 - [Authentication boundary](docs/AUTHENTICATION.md)
+- [Bootstrap and first administrator](docs/BOOTSTRAP.md)
+- [Monarque Auth integration readiness](docs/AUTH-INTEGRATION-READINESS.md)
 - [Scalability and evolution plan](docs/SCALABILITY.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Progress tracking](docs/PROGRESS.md)
