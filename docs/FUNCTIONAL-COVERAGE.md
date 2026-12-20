@@ -14,6 +14,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Dependents | Scoped sensitive list and detail; create idempotently; update eligibility and profile; logical delete | Complete |
 | Recruiting | Requisitions, candidates and applications; idempotent creation; scoped listing/detail; lifecycle-safe archive/cancel/withdraw; validated pipeline transitions | Complete for recruiting core v1 |
 | Onboarding | Employee onboarding cases and tasks; due dates; idempotent creation; explicit case/task transitions; completion blocked while tasks remain open | Complete for onboarding core v1 |
+| Employee documents | Secure-storage metadata references, expiry dates, review/acceptance lifecycle, scoped sensitive reads and logical deletion | Complete for metadata core v1; binary provider integration pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
 
@@ -21,7 +22,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 - DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Deactivated establishments are removed from effective grants. Repeating a deletion returns a conflict instead of silently mutating history.
 - Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
-- Payroll, employee documents, offboarding, performance, training, shift planning, leave allocations/policies/holidays, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding core yet. They are extension modules, not silently missing CRUD operations.
+- Payroll, offboarding, performance, training, shift planning, leave allocations/policies/holidays, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the delivered workforce/recruiting/onboarding/documents core yet. They are extension modules, not silently missing CRUD operations.
 - Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.
 
 ## Verification

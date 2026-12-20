@@ -17,6 +17,7 @@ import {
   onboardingCasePage, onboardingCasePatch, onboardingTaskInput, onboardingTaskPage, onboardingTaskPatch,
   task, tasks, updateCase, updateTask
 } from "./onboarding.js";
+import { createDocument, deleteDocument, document, documentInput, documentPage, documentPatch, documents, updateDocument } from "./documents.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -73,7 +74,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -255,6 +256,11 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/onboarding/tasks/:id", request => scoped(request, "hr:onboarding:read", (tx, access) => task(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/onboarding/tasks/:id", request => scoped(request, "hr:onboarding:write", (tx, access) => updateTask(tx, access, id.parse(request.params.id), onboardingTaskPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/onboarding/tasks/:id", request => scoped(request, "hr:onboarding:write", (tx, access) => deleteTask(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/documents", request => scoped(request, "hr:documents:read", (tx, access) => documents(tx, access, documentPage.parse(request.query))));
+  app.post("/api/v1/documents", async (request, reply) => { const created = await scoped(request, "hr:documents:write", (tx, access) => createDocument(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), documentInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/documents/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:read", (tx, access) => document(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => updateDocument(tx, access, id.parse(request.params.id), documentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => deleteDocument(tx, access, id.parse(request.params.id))));
   return app;
 }
 

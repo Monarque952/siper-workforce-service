@@ -268,6 +268,22 @@ try {
   });
   assert.equal(onboardingCompleted.status, 200);
 
+  const documentPayload = { employeeId: visibleBody.items[0]!.id, type: "IDENTITY", name: "Synthetic identity document", storageKey: `tenants/${demo.organizationId}/employees/${visibleBody.items[0]!.id}/identity.pdf`, contentType: "application/pdf", sizeBytes: 2048, checksum: "a".repeat(64), expiresAt: "2027-04-01" };
+  const documentCreated = await fetch(`${demo.url}/api/v1/documents`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `document-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify(documentPayload)
+  });
+  assert.equal(documentCreated.status, 201);
+  const document = await documentCreated.json() as { id: string };
+  const documentReview = await fetch(`${demo.url}/api/v1/documents/${document.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "UNDER_REVIEW" })
+  });
+  assert.equal(documentReview.status, 200);
+  const documentAccepted = await fetch(`${demo.url}/api/v1/documents/${document.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "ACCEPTED" })
+  });
+  assert.equal(documentAccepted.status, 200);
+  assert.equal((await documentAccepted.json() as { status: string }).status, "ACCEPTED");
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);

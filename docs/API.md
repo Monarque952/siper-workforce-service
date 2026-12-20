@@ -37,6 +37,8 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /onboarding/cases/{id} | One onboarding case | — | Update lifecycle state | Cancel |
 | /onboarding/cases/{id}/tasks | Tasks for one case | Create a task | — |
 | /onboarding/tasks/{id} | One onboarding task | — | Update task or state | Cancel |
+| /documents | Scoped employee document metadata | Register metadata for an externally stored file | — |
+| /documents/{id} | One sensitive document metadata record | — | Update review state or metadata | Logical delete |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -54,6 +56,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - The workforce summary requires `hr:reports:read`. It returns counts by employee status, active contracts, pending leave requests and eligible dependents within the caller's establishment scope. It never returns dependent names or birth dates.
 - Recruiting requires `hr:recruiting:read` or `hr:recruiting:write`. Requisitions transition from `DRAFT` to `OPEN`/`CANCELLED`, `OPEN` to `PAUSED`/`FILLED`/`CANCELLED`, and `PAUSED` to `OPEN`/`CANCELLED`. Applications transition through `APPLIED`, `SCREENING`, `INTERVIEW`, `OFFERED`, `HIRED`, `REJECTED` or `WITHDRAWN`; terminal states cannot be reopened. Candidate archival and requisition/application cancellation are lifecycle operations.
 - Onboarding requires `hr:onboarding:read` or `hr:onboarding:write`. Cases transition from `NOT_STARTED` to `IN_PROGRESS`/`CANCELLED`, from `IN_PROGRESS` to `BLOCKED`/`COMPLETED`/`CANCELLED`, and from `BLOCKED` to `IN_PROGRESS`/`CANCELLED`. A case cannot be completed while any task is not `COMPLETED` or `CANCELLED`. Tasks use the same explicit transition model and retain completion timestamps.
+- Documents require `hr:documents:read` or `hr:documents:write`. SIPER stores metadata and an opaque storage key only; binary content must be handled by the configured encrypted object-storage provider. Documents transition through `REQUESTED`, `UPLOADED`, `UNDER_REVIEW`, `ACCEPTED`, `REJECTED` and `EXPIRED`, with sensitive reads limited to the employee's establishment scope.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

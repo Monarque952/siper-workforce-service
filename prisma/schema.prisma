@@ -23,6 +23,7 @@ model Organization {
   applications   Application[]
   onboardingCases OnboardingCase[]
   onboardingTasks OnboardingTask[]
+  documents      EmployeeDocument[]
 }
 
 model Establishment {
@@ -91,6 +92,23 @@ enum OnboardingTaskStatus {
   BLOCKED
   COMPLETED
   CANCELLED
+}
+
+enum EmployeeDocumentType {
+  IDENTITY
+  CONTRACT
+  TAX
+  MEDICAL
+  OTHER
+}
+
+enum EmployeeDocumentStatus {
+  REQUESTED
+  UPLOADED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  EXPIRED
 }
 
 model ExternalIdentity {
@@ -281,6 +299,30 @@ model OnboardingTask {
   @@index([organizationId, status, id])
 }
 
+model EmployeeDocument {
+  id             String                 @id @default(uuid())
+  organizationId String
+  employeeId     String
+  type           EmployeeDocumentType
+  name           String
+  storageKey     String
+  contentType    String
+  sizeBytes      Int
+  checksum       String
+  status         EmployeeDocumentStatus @default(UPLOADED)
+  expiresAt      DateTime?              @db.Date
+  verifiedAt     DateTime?
+  notes          String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  deletedAt      DateTime?
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee               @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, status, id])
+  @@index([organizationId, expiresAt])
+}
+
 model Employee {
   id              String         @id @default(uuid())
   organizationId  String
@@ -302,6 +344,7 @@ model Employee {
   leaveRequests   LeaveRequest[]
   dependents      Dependent[]
   onboardingCases OnboardingCase[]
+  documents       EmployeeDocument[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
