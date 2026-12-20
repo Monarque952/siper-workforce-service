@@ -40,6 +40,7 @@ SIPER is autonomous and does not depend on a particular client application or fr
 - [Authentication boundary](docs/AUTHENTICATION.md)
 - [Scalability and evolution plan](docs/SCALABILITY.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Progress tracking](docs/PROGRESS.md)
 
 Monarque Auth provides the global identity boundary while SIPER remains the owner of HR data and HR permissions. No direct database sharing or mobile administrative credential is required.
 

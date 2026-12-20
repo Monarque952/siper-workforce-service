@@ -1,0 +1,43 @@
+# SIPER progress
+
+The percentages below use a fixed product weighting. They describe implementation progress, not production readiness. Real Monarque Auth use, real HR data and production deployment remain separate gates.
+
+## Current state
+
+**Overall product progress: 55%**
+
+**First API delivery: 100%**
+
+| Area | Weight | Completion | Contribution | Evidence |
+|---|---:|---:|---:|---|
+| Service foundation and error handling | 10% | 100% | 10% | Fastify server, public health, correlation IDs, public errors |
+| Auth adapter boundary | 15% | 67% | 10% | JWT verifier, issuer/audience/client checks, local principal mapping; Auth qualification remains open |
+| Organizations and catalogs | 15% | 100% | 15% | Organizations, establishments, departments, positions, scoped permissions |
+| Employee directory | 15% | 100% | 15% | Create, list, lookup, establishment filtering and idempotency |
+| Contracts | 10% | 0% | 0% | Planned |
+| Attendance and absences | 10% | 0% | 0% | Planned |
+| Leave requests | 10% | 0% | 0% | Planned |
+| Dependents | 5% | 0% | 0% | Planned |
+| Reports | 5% | 0% | 0% | Planned |
+| CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
+
+## Delivered in PR #1
+
+- organization-scoped Prisma schema and initial migration;
+- external identities separated from optional employee association;
+- human and service token profiles with `siper-api` audience checks;
+- local membership, permission and establishment authorization;
+- bounded directory pagination and idempotent writes;
+- synthetic PGlite demo with operator, reader and service fixtures;
+- GitHub Actions validation on push and pull request;
+- tag-triggered release artifact packaging.
+
+## Next increments
+
+1. Add administration endpoints for organizations, identities, memberships and establishment grants.
+2. Add contract records and lifecycle rules.
+3. Add attendance and leave workflows with audit history.
+4. Add dependent data with explicit sensitive-field authorization.
+5. Add reports and qualify the live Monarque Auth contract.
+
+The first delivery is validated in GitHub Actions. The current branch and PR remain draft until the owner chooses the review and merge point.
