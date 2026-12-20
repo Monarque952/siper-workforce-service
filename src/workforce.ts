@@ -137,7 +137,7 @@ export async function authorize(db: Db, principal: Principal, organizationId: st
       identity: { ...principal, active: true },
       permissions: { has: permission }
     },
-    select: { id: true, allEstablishments: true, grants: { select: { establishmentId: true } } }
+    select: { id: true, allEstablishments: true, grants: { where: { establishment: { active: true } }, select: { establishmentId: true } } }
   });
   if (!membership) throw new ApiError(403, "forbidden");
   const establishments = membership.allEstablishments
@@ -413,7 +413,7 @@ async function validateMembershipTarget(db: Db, organizationId: string, employee
     if (!employee) throw new ApiError(422, "invalid_reference");
   }
   if (allEstablishments) return;
-  const count = await db.establishment.count({ where: { organizationId, id: { in: establishmentIds } } });
+  const count = await db.establishment.count({ where: { organizationId, id: { in: establishmentIds }, active: true } });
   if (count !== establishmentIds.length) throw new ApiError(422, "invalid_reference");
 }
 

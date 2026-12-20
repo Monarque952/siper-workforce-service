@@ -17,7 +17,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 
 ## Intentional boundaries
 
-- DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Repeating a deletion returns a conflict instead of silently mutating history.
+- DELETE is implemented for every mutable resource with a domain-safe lifecycle: organization/catalog deactivation, employee archiving, membership revocation, contract termination, leave cancellation, and logical deletion for attendance/dependents. Collection reads hide inactive/deleted rows; detail reads expose their lifecycle state. Deactivated establishments are removed from effective grants. Repeating a deletion returns a conflict instead of silently mutating history.
 - Organization creation is a platform/bootstrap operation. A tenant-selected request cannot create its own authorization boundary; provisioning must be performed by an explicitly trusted control-plane workflow.
 - Payroll, recruiting, onboarding, performance, training, shift planning, leave allocations/policies/holidays, biometric ingestion, bulk import/export, notifications, webhooks and event publication are not part of the initial SIPER workforce perimeter. They are extension modules, not silently missing CRUD operations.
 - Production readiness remains separate from functional completeness: live Monarque Auth qualification, deployment, secrets, backups, rate limiting, observability, retention and incident procedures still require operational gates.

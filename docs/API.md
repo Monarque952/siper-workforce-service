@@ -28,6 +28,7 @@ Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on ever
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
+- Deactivating an establishment removes it from effective membership scope immediately. Existing grant rows remain auditable, but inactive establishments cannot be newly granted and scoped requests against them are denied.
 - Employee operations require `hr:employees:read` or `hr:employees:write` respectively. New employees require an establishment within the caller's scope. Department and position are optional and must belong to the same organization. Only members with organization-wide access can see unassigned records.
 - Directory results contain ID, employee number, first and last names, employment status and assignment IDs. Membership links, contacts, birth dates, contracts and dependents are excluded.
 - Individual employee detail returns the explicitly selected contact and birth-date fields; list responses remain directory-safe.
