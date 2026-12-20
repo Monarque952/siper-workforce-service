@@ -105,7 +105,7 @@ export const attendancePage = page.extend({
 const leaveType = z.enum(["ANNUAL", "SICK", "FAMILY", "MATERNITY", "OTHER"]);
 const leaveStatus = z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]);
 export const leaveInput = z.object({
-  employeeId: id, type: leaveType, startDate: day, endDate: day, reason: z.string().trim().max(1000).optional()
+  employeeId: id, type: leaveType, startDate: day, endDate: day, holidayCalendarId: id.optional(), reason: z.string().trim().max(1000).optional()
 }).strict().superRefine((value, context) => {
   if (value.endDate < value.startDate) {
     context.addIssue({ code: "custom", path: ["endDate"], message: "End date must be on or after start date" });
@@ -635,16 +635,16 @@ export async function deleteAttendance(db: Db, access: Access, attendanceId: str
 }
 
 const leaveSelect = {
-  id: true, employeeId: true, type: true, startDate: true, endDate: true, reason: true, status: true,
+  id: true, employeeId: true, type: true, startDate: true, endDate: true, holidayCalendarId: true, reason: true, status: true,
   employee: { select: { employeeNumber: true, firstName: true, lastName: true, establishmentId: true } }
 } as const;
 
-function leaveResult(row: { id: string; employeeId: string; type: string; startDate: Date; endDate: Date; reason: string | null; status: string; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
+function leaveResult(row: { id: string; employeeId: string; type: string; startDate: Date; endDate: Date; holidayCalendarId: string | null; reason: string | null; status: string; employee: { employeeNumber: string; firstName: string; lastName: string; establishmentId: string | null } }) {
   return {
     id: row.id, employeeId: row.employeeId, employeeNumber: row.employee.employeeNumber,
     firstName: row.employee.firstName, lastName: row.employee.lastName, establishmentId: row.employee.establishmentId,
     type: row.type, startDate: row.startDate.toISOString().slice(0, 10), endDate: row.endDate.toISOString().slice(0, 10),
-    reason: row.reason, status: row.status
+    holidayCalendarId: row.holidayCalendarId, reason: row.reason, status: row.status
   };
 }
 
@@ -672,10 +672,11 @@ export function createLeaveRequest(db: Db, access: Access, key: string, input: z
     if (!target) throw new ApiError(422, "invalid_reference");
     await ensureLeaveDoesNotOverlap(db, access.organizationId, input.employeeId,
       new Date(`${input.startDate}T00:00:00.000Z`), new Date(`${input.endDate}T00:00:00.000Z`));
+    if (input.holidayCalendarId && !await db.holidayCalendar.findFirst({ where: { id: input.holidayCalendarId, organizationId: access.organizationId, active: true }, select: { id: true } })) throw new ApiError(422, "invalid_reference");
     await db.leaveRequest.create({
       data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId,
         type: input.type, startDate: new Date(`${input.startDate}T00:00:00.000Z`),
-        endDate: new Date(`${input.endDate}T00:00:00.000Z`), reason: input.reason }, select: { id: true }
+        endDate: new Date(`${input.endDate}T00:00:00.000Z`), holidayCalendarId: input.holidayCalendarId, reason: input.reason }, select: { id: true }
     });
   });
 }
@@ -694,7 +695,7 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   input: z.infer<typeof leavePatch>) {
   const current = await db.leaveRequest.findFirst({
     where: { id: leaveId, organizationId: access.organizationId, employee: employeeScope(access) },
-    select: { status: true, employeeId: true, type: true, startDate: true, endDate: true }
+    select: { status: true, employeeId: true, type: true, holidayCalendarId: true, startDate: true, endDate: true }
   });
   if (!current) throw new ApiError(404, "not_found");
   const transitions: Record<string, string[]> = {
@@ -705,7 +706,11 @@ export async function updateLeaveRequest(db: Db, access: Access, leaveId: string
   if (input.status === "APPROVED") {
     await ensureLeaveDoesNotOverlap(db, access.organizationId, current.employeeId, current.startDate, current.endDate, leaveId);
   }
-  const days = Math.floor((current.endDate.getTime() - current.startDate.getTime()) / 86_400_000) + 1;
+  let days = Math.floor((current.endDate.getTime() - current.startDate.getTime()) / 86_400_000) + 1;
+  if (current.holidayCalendarId) {
+    const holidays = await db.holiday.findMany({ where: { calendarId: current.holidayCalendarId, date: { gte: current.startDate, lte: current.endDate } }, select: { id: true } });
+    days -= holidays.length;
+  }
   const year = current.startDate.getUTCFullYear();
   const balance = await db.leaveBalance.findFirst({
     where: { organizationId: access.organizationId, employeeId: current.employeeId, year, policy: { type: current.type, active: true } },
