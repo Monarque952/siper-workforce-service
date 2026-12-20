@@ -23,6 +23,7 @@ import { createTimeEntry, deleteTimeEntry, timeEntries, timeEntry, timeEntryInpu
 import { balance, balanceInput, balancePage, balancePatch, balances, createBalance, createPolicy, deletePolicy, policies, policy, policyInput, policyPage, policyPatch, updateBalance, updatePolicy } from "./leave_admin.js";
 import { calendar, calendarInput, calendarPage, calendarPatch, calendars, createCalendar, createHoliday, deleteCalendar, deleteHoliday, holiday, holidayInput, holidayPage, holidayPatch, holidays, updateCalendar, updateHoliday } from "./calendar.js";
 import { assignment, assignmentInput, assignmentPage, assignmentPatch, assignments, createAssignment, createSchedule, createScheduleDay, deleteAssignment, deleteSchedule, deleteScheduleDay, schedule, scheduleDay, scheduleDayInput, scheduleDayPatch, scheduleDays, scheduleInput, schedulePage, schedulePatch, schedules, updateAssignment, updateSchedule, updateScheduleDay } from "./schedules.js";
+import { createOvertimeRule, deleteOvertimeRule, overtimeRule, overtimeRuleInput, overtimeRulePage, overtimeRulePatch, overtimeRules, timeSummary, timeSummaryQuery, updateOvertimeRule } from "./overtime.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -79,7 +80,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "leave-policies", "leave-balances", "holiday-calendars", "work-schedules", "work-schedule-assignments", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "holiday-calendars", "work-schedules", "work-schedule-assignments", "overtime-rules", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -315,6 +316,12 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:read", (tx, access) => assignment(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => updateAssignment(tx, access, id.parse(request.params.id), assignmentPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteAssignment(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/overtime-rules", request => scoped(request, "hr:time:read", (tx, access) => overtimeRules(tx, access, overtimeRulePage.parse(request.query))));
+  app.post("/api/v1/overtime-rules", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createOvertimeRule(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), overtimeRuleInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/overtime-rules/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:read", (tx, access) => overtimeRule(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:write", (tx, access) => updateOvertimeRule(tx, access, id.parse(request.params.id), overtimeRulePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/overtime-rules/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteOvertimeRule(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/time-summaries", request => scoped(request, "hr:time:read", (tx, access) => timeSummary(tx, access, timeSummaryQuery.parse(request.query))));
   return app;
 }
 

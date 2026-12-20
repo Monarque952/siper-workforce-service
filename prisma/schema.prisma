@@ -32,6 +32,7 @@ model Organization {
   holidayCalendars HolidayCalendar[]
   workSchedules   WorkSchedule[]
   scheduleAssignments WorkScheduleAssignment[]
+  overtimeRules   OvertimeRule[]
 }
 
 model Establishment {
@@ -208,6 +209,22 @@ model WorkScheduleAssignment {
 
   @@index([organizationId, employeeId, startDate])
   @@index([organizationId, scheduleId, startDate])
+}
+
+model OvertimeRule {
+  id                    String       @id @default(uuid())
+  organizationId        String
+  name                  String
+  weeklyMinutesThreshold Int
+  dailyMinutesThreshold Int?
+  multiplierPercent     Int          @default(125)
+  active                Boolean      @default(true)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
 }
 
 model ExternalIdentity {

@@ -59,6 +59,9 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 | /work-schedule-days/{id} | One schedule day | — | Correct interval | Delete |
 | /work-schedule-assignments | Employee schedule assignments | Assign a schedule for a date range | — | Delete |
 | /work-schedule-assignments/{id} | One schedule assignment | — | Correct schedule or date range | Delete |
+| /overtime-rules | Overtime policies | Create a threshold/multiplier rule | — | Deactivate |
+| /overtime-rules/{id} | One overtime policy | — | Correct thresholds or state | Deactivate |
+| /time-summaries | Approved time calculation | — | — | — |
 | /reports/workforce-summary | Scoped workforce counts | — | — |
 
 - Catalog reads require `hr:organization:read`. Catalog creation requires `hr:organization:write` and organization-wide access. Departments and positions belong to the whole organization.
@@ -83,6 +86,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - When an active policy/balance exists for the request type and calendar year, approving a leave request consumes its inclusive calendar-day count atomically; approval is rejected with `leave_balance_insufficient` when the available balance is too low, and cancelling an approved request returns those days.
 - A leave request may include `holidayCalendarId`; when supplied, configured holidays inside the requested interval are excluded from the consumed day count.
 - Work schedules use `hr:time:read/write`. A schedule defines one interval per weekday in local minutes and employee assignments use non-overlapping effective date ranges. Schedule assignments are scoped to the caller's establishment grants.
+- Overtime rules use `hr:time:read/write`. A rule defines weekly and optional daily minute thresholds plus a multiplier percentage. `GET /time-summaries` calculates approved, regular and overtime minutes for an employee/date range; explicitly marked `OVERTIME` entries and threshold excess are separated, without modifying source entries.
 - List operations return `items` and `nextCursor`. Keep the same filters and pass the last cursor as `cursor` until it is null. Default page size is 25, maximum 100.
 - POST requires JSON and an `Idempotency-Key` of 1–128 letters, digits, dots, underscores, colons or hyphens. Each membership and collection has a separate key space. Replaying the same normalized input returns the original ID and 201. Changing the payload returns 409. The receipt and business row commit together. Receipts currently persist without automatic expiry.
 - Authentication failures return 401. Insufficient rights return 403. An invisible employee ID returns 404. Invalid request fields return 400, duplicates return 409 and invalid assignment references return 422. Use the response header `X-Correlation-Id` to trace a request.

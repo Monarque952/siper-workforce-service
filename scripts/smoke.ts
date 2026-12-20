@@ -326,6 +326,33 @@ try {
   assert.equal(timeSubmitted.status, 200);
   const timeApproved = await fetch(`${demo.url}/api/v1/time-entries/${timeEntry.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) });
   assert.equal(timeApproved.status, 200);
+  const overtimeRuleCreated = await fetch(`${demo.url}/api/v1/overtime-rules`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `overtime-rule-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `Standard overtime ${startedAt}`, weeklyMinutesThreshold: 600, multiplierPercent: 125 })
+  });
+  assert.equal(overtimeRuleCreated.status, 201);
+  const overtimeRule = await overtimeRuleCreated.json() as { id: string };
+  const overtimeRuleUpdated = await fetch(`${demo.url}/api/v1/overtime-rules/${overtimeRule.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ dailyMinutesThreshold: 480 })
+  });
+  assert.equal(overtimeRuleUpdated.status, 200);
+  const overtimeRuleDetail = await fetch(`${demo.url}/api/v1/overtime-rules/${overtimeRule.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(overtimeRuleDetail.status, 200);
+  assert.equal((await overtimeRuleDetail.json() as { dailyMinutesThreshold: number | null }).dailyMinutesThreshold, 480);
+  const secondTimeCreated = await fetch(`${demo.url}/api/v1/time-entries`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `time-second-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, workDate: "2026-06-02", startAt: "2026-06-02T08:00:00.000Z", endAt: "2026-06-02T12:00:00.000Z", kind: "REGULAR" })
+  });
+  assert.equal(secondTimeCreated.status, 201);
+  const secondTimeEntry = await secondTimeCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/time-entries/${secondTimeEntry.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SUBMITTED" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/time-entries/${secondTimeEntry.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 200);
+  const timeSummaryResponse = await fetch(`${demo.url}/api/v1/time-summaries?employeeId=${visibleBody.items[0]!.id}&dateFrom=2026-06-01&dateTo=2026-06-02&ruleId=${overtimeRule.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(timeSummaryResponse.status, 200);
+  const timeSummaryBody = await timeSummaryResponse.json() as { approvedMinutes: number; regularMinutes: number; overtimeMinutes: number };
+  assert.equal(timeSummaryBody.approvedMinutes, 720);
+  assert.equal(timeSummaryBody.regularMinutes, 600);
+  assert.equal(timeSummaryBody.overtimeMinutes, 120);
+  assert.equal((await fetch(`${demo.url}/api/v1/overtime-rules/${overtimeRule.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
 
   const policyCreated = await fetch(`${demo.url}/api/v1/leave-policies`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `policy-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ name: `Annual ${startedAt}`, type: "ANNUAL", annualDays: 25 }) });
   assert.equal(policyCreated.status, 201);
