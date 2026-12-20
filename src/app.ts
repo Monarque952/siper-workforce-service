@@ -22,6 +22,7 @@ import { cases as offboardingCases, createCase as createOffboardingCase, createT
 import { createTimeEntry, deleteTimeEntry, timeEntries, timeEntry, timeEntryInput, timeEntryPage, timeEntryPatch, updateTimeEntry } from "./time.js";
 import { balance, balanceInput, balancePage, balancePatch, balances, createBalance, createPolicy, deletePolicy, policies, policy, policyInput, policyPage, policyPatch, updateBalance, updatePolicy } from "./leave_admin.js";
 import { calendar, calendarInput, calendarPage, calendarPatch, calendars, createCalendar, createHoliday, deleteCalendar, deleteHoliday, holiday, holidayInput, holidayPage, holidayPatch, holidays, updateCalendar, updateHoliday } from "./calendar.js";
+import { assignment, assignmentInput, assignmentPage, assignmentPatch, assignments, createAssignment, createSchedule, createScheduleDay, deleteAssignment, deleteSchedule, deleteScheduleDay, schedule, scheduleDay, scheduleDayInput, scheduleDayPatch, scheduleDays, scheduleInput, schedulePage, schedulePatch, schedules, updateAssignment, updateSchedule, updateScheduleDay } from "./schedules.js";
 import {
   attendanceInput, attendancePage, attendancePatch, attendances, authorize, catalog, contracts,
   createAttendance, createCatalogEntry, createContract, createEmployee, createMembership, employee,
@@ -78,7 +79,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     }
   });
   app.get("/api/v1", async () => ({
-    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "leave-policies", "leave-balances", "holiday-calendars", "reports"]
+    name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "leave-policies", "leave-balances", "holiday-calendars", "work-schedules", "work-schedule-assignments", "reports"]
   }));
 
   async function scoped<T>(request: FastifyRequest, permission: string,
@@ -299,6 +300,21 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/holidays/:id", request => scoped(request, "hr:organization:read", (tx, access) => holiday(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/holidays/:id", request => scoped(request, "hr:organization:write", (tx, access) => updateHoliday(tx, access, id.parse(request.params.id), holidayPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/holidays/:id", request => scoped(request, "hr:organization:write", (tx, access) => deleteHoliday(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/work-schedules", request => scoped(request, "hr:time:read", (tx, access) => schedules(tx, access, schedulePage.parse(request.query))));
+  app.post("/api/v1/work-schedules", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createSchedule(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), scheduleInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/work-schedules/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedules/:id", request => scoped(request, "hr:time:read", (tx, access) => schedule(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-schedules/:id", request => scoped(request, "hr:time:write", (tx, access) => updateSchedule(tx, access, id.parse(request.params.id), schedulePatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-schedules/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteSchedule(tx, access, id.parse(request.params.id))));
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedules/:id/days", request => scoped(request, "hr:time:read", (tx, access) => scheduleDays(tx, access, id.parse(request.params.id), schedulePage.parse(request.query))));
+  app.post<{ Params: { id: string } }>("/api/v1/work-schedules/:id/days", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createScheduleDay(tx, access, id.parse(request.params.id), idempotencyKey.parse(request.headers["idempotency-key"]), scheduleDayInput.parse(request.body))); return reply.code(201).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedule-days/:id", request => scoped(request, "hr:time:read", (tx, access) => scheduleDay(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-schedule-days/:id", request => scoped(request, "hr:time:write", (tx, access) => updateScheduleDay(tx, access, id.parse(request.params.id), scheduleDayPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-schedule-days/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteScheduleDay(tx, access, id.parse(request.params.id))));
+  app.get("/api/v1/work-schedule-assignments", request => scoped(request, "hr:time:read", (tx, access) => assignments(tx, access, assignmentPage.parse(request.query))));
+  app.post("/api/v1/work-schedule-assignments", async (request, reply) => { const created = await scoped(request, "hr:time:write", (tx, access) => createAssignment(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), assignmentInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/work-schedule-assignments/" + created.id).send(created); });
+  app.get<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:read", (tx, access) => assignment(tx, access, id.parse(request.params.id))));
+  app.patch<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => updateAssignment(tx, access, id.parse(request.params.id), assignmentPatch.parse(request.body))));
+  app.delete<{ Params: { id: string } }>("/api/v1/work-schedule-assignments/:id", request => scoped(request, "hr:time:write", (tx, access) => deleteAssignment(tx, access, id.parse(request.params.id))));
   return app;
 }
 

@@ -172,7 +172,7 @@ This prevents the original 100% delivery indicator from hiding the newly approve
 |---|---|---|
 | 0 — platform foundations | In progress | Audit, transactional outbox and the API rate-limit baseline are delivered; workflow, notifications, files, jobs, shared-store limiting and remaining CI gates remain to deliver. |
 | 1 — recruiting and employee lifecycle | In progress | Recruiting core v1, onboarding core v1, document metadata core v1 and offboarding process core v1 are delivered with state transitions, authorization, idempotence, audit/outbox and smoke coverage. Binary storage, e-signature and access-revocation integrations remain in this phase. |
-| 2 — time, schedules and leave administration | In progress | Time-entry, leave-policy/balance and holiday calendar cores are delivered; configured balances consume approved leave days atomically and optionally exclude configured holidays. Work calendars, schedules, overtime rules and accrual remain. |
+| 2 — time, schedules and leave administration | In progress | Time-entry, leave-policy/balance, holiday calendar and weekly work-schedule cores are delivered; configured balances consume approved leave days atomically and optionally exclude configured holidays, while employee schedule assignments reject overlapping effective ranges. Shifts, overtime rules and accrual remain. |
 | 3 — talent and development | Planned | Not started. |
 | 4 — expenses and workforce planning | Planned | Not started. |
 | 5 — compensation and payroll | Gated | Requires jurisdiction and provider decisions. |

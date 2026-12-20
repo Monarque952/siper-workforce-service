@@ -369,6 +369,55 @@ try {
   assert.equal(calendarLeaveApproved.status, 200);
   assert.equal((await calendarLeaveApproved.json() as { status: string }).status, "APPROVED");
 
+  const scheduleCreated = await fetch(`${demo.url}/api/v1/work-schedules`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `Standard ${startedAt}`, timezone: "Europe/Paris" })
+  });
+  assert.equal(scheduleCreated.status, 201);
+  const schedule = await scheduleCreated.json() as { id: string };
+  const mondayCreated = await fetch(`${demo.url}/api/v1/work-schedules/${schedule.id}/days`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-day-1-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ weekday: 1, startMinute: 540, endMinute: 1020 })
+  });
+  assert.equal(mondayCreated.status, 201);
+  const monday = await mondayCreated.json() as { id: string };
+  const mondayUpdated = await fetch(`${demo.url}/api/v1/work-schedule-days/${monday.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ breakMinutes: 60 })
+  });
+  assert.equal(mondayUpdated.status, 200);
+  assert.equal((await mondayUpdated.json() as { breakMinutes: number }).breakMinutes, 60);
+  const tuesdayCreated = await fetch(`${demo.url}/api/v1/work-schedules/${schedule.id}/days`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-day-2-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ weekday: 2, startMinute: 540, endMinute: 1020 })
+  });
+  assert.equal(tuesdayCreated.status, 201);
+  const tuesday = await tuesdayCreated.json() as { id: string };
+  const scheduleDaysList = await fetch(`${demo.url}/api/v1/work-schedules/${schedule.id}/days`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(scheduleDaysList.status, 200);
+  assert.equal((await scheduleDaysList.json() as { items: Array<{ id: string }> }).items.length, 2);
+  const assignmentCreated = await fetch(`${demo.url}/api/v1/work-schedule-assignments`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-assignment-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, scheduleId: schedule.id, startDate: "2026-01-01", endDate: "2026-12-31" })
+  });
+  assert.equal(assignmentCreated.status, 201);
+  const assignment = await assignmentCreated.json() as { id: string };
+  const overlappingAssignment = await fetch(`${demo.url}/api/v1/work-schedule-assignments`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `schedule-assignment-overlap-${startedAt}`), "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, scheduleId: schedule.id, startDate: "2026-06-01", endDate: "2027-01-01" })
+  });
+  assert.equal(overlappingAssignment.status, 409);
+  const assignmentDetail = await fetch(`${demo.url}/api/v1/work-schedule-assignments/${assignment.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(assignmentDetail.status, 200);
+  const assignmentList = await fetch(`${demo.url}/api/v1/work-schedule-assignments?employeeId=${visibleBody.items[0]!.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(assignmentList.status, 200);
+  assert.equal((await assignmentList.json() as { items: Array<{ id: string }> }).items.some(item => item.id === assignment.id), true);
+  const assignmentDeleted = await fetch(`${demo.url}/api/v1/work-schedule-assignments/${assignment.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(assignmentDeleted.status, 200);
+  assert.equal((await (await fetch(`${demo.url}/api/v1/work-schedule-days/${tuesday.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).json() as { id: string }).id, tuesday.id);
+  assert.equal((await (await fetch(`${demo.url}/api/v1/work-schedule-days/${monday.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).json() as { id: string }).id, monday.id);
+  const scheduleDeleted = await fetch(`${demo.url}/api/v1/work-schedules/${schedule.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(scheduleDeleted.status, 200);
+
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
   const dependentHeaders = headers(demo.operator, demo.organizationId, dependentKey);

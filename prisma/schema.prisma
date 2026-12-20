@@ -30,6 +30,8 @@ model Organization {
   leavePolicies   LeavePolicy[]
   leaveBalances   LeaveBalance[]
   holidayCalendars HolidayCalendar[]
+  workSchedules   WorkSchedule[]
+  scheduleAssignments WorkScheduleAssignment[]
 }
 
 model Establishment {
@@ -158,6 +160,54 @@ model Holiday {
 
   @@unique([calendarId, date])
   @@index([calendarId, date])
+}
+
+model WorkSchedule {
+  id             String                  @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String
+  active         Boolean                 @default(true)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  days           WorkScheduleDay[]
+  assignments    WorkScheduleAssignment[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+}
+
+model WorkScheduleDay {
+  id          String       @id @default(uuid())
+  scheduleId  String
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  breakMinutes Int        @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  schedule    WorkSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([scheduleId, weekday])
+  @@index([scheduleId, weekday])
+}
+
+model WorkScheduleAssignment {
+  id             String       @id @default(uuid())
+  organizationId String
+  employeeId     String
+  scheduleId     String
+  startDate      DateTime     @db.Date
+  endDate        DateTime?    @db.Date
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee     @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  schedule       WorkSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, employeeId, startDate])
+  @@index([organizationId, scheduleId, startDate])
 }
 
 model ExternalIdentity {
@@ -490,6 +540,7 @@ model Employee {
   offboardingCases OffboardingCase[]
   timeEntries      TimeEntry[]
   leaveBalances    LeaveBalance[]
+  scheduleAssignments WorkScheduleAssignment[]
   membership      Membership?
   organization    Organization   @relation(fields: [organizationId], references: [id])
   establishment   Establishment? @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
