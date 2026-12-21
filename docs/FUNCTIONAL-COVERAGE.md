@@ -29,7 +29,7 @@ This matrix distinguishes the initial SIPER workforce perimeter from larger HR-s
 | Workforce planning | Annual budgets, planned headcount, approved plans, planned position openings, succession readiness and travel requests | Complete for planning core v1; forecasting and compensation linkage pending |
 | Reports | Establishment-scoped workforce summary counts | Complete |
 | Cross-cutting | JWT boundary, local authorization, tenant isolation, pagination, validation, correlation IDs, idempotency, append-only mutation audit, transactional outbox, rate limiting, liveness/readiness probes, OpenAPI, migrations, CI and release packaging | Complete |
-| Compensation and payroll foundation | Effective-dated compensation history, explicit payroll configuration gate, periods, immutable inputs, blocked result records, append-only corrections, payslip metadata and provider-transfer metadata | Foundation complete; jurisdictional calculation intentionally gated |
+| Compensation and payroll foundation | Effective-dated compensation history, explicit payroll configuration gate, periods, immutable inputs, blocked result records, append-only corrections, payslip metadata, provider-transfer metadata and bank/company settlement register | Foundation complete; jurisdictional calculation intentionally gated |
 | Integrations and compliance foundation | Bulk job lifecycle and errors, webhook subscription/delivery/retry metadata, retention policy metadata, legal holds and compliance request workflows | Foundation complete; external workers/providers and legal policy execution remain gated |
 
 ## Intentional boundaries

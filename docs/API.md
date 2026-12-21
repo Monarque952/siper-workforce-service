@@ -6,6 +6,8 @@ Payroll endpoints are intentionally jurisdiction-gated. The configuration, compe
 
 Phase 6 control-plane endpoints cover bulk jobs, webhook subscriptions/deliveries, retention policies, legal holds and compliance requests. They persist validated state and audit metadata; external workers, object storage and provider connectors remain deployment decisions and are not faked by the API.
 
+For the RDC deployment, payroll settlement endpoints record bank/company payment operations and agent-level references only; they never initiate a transfer. See [Phase 6 decisions](PHASE6-DECISIONS.md).
+
 ## Business operations
 
 Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.

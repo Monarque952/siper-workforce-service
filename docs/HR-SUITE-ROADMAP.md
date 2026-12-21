@@ -110,6 +110,7 @@ Delivered in the neutral foundation:
 - payroll periods, immutable inputs, result records, append-only corrections and payslip object metadata;
 - transfer metadata primitives for future provider import/export adapters;
 - explicit blocked calculation results and approval guards when no jurisdictional ruleset exists.
+- RDC settlement register for bank, mobile-money or company-executed payment operations, with agent-level references and no payment initiation.
 
 Remaining after the jurisdiction/provider decision:
 
@@ -123,7 +124,7 @@ Exit criteria: payroll is reproducible, approvals are explicit, corrections do n
 
 ### Phase 6 — integrations, reporting and compliance hardening
 
-The first Phase 6 increment is now delivered as a provider-neutral control plane. It records every job, delivery, retry, legal hold and compliance request without pretending to perform an external side effect that still requires a selected provider or worker.
+The first Phase 6 increment is now delivered as a provider-neutral control plane. It records every job, delivery, retry, legal hold, compliance request and RDC payroll settlement without pretending to perform an external side effect that still requires a selected provider or worker.
 
 Delivered in the neutral foundation:
 

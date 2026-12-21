@@ -60,6 +60,8 @@ model Organization {
   payrollCorrections            PayrollCorrection[]
   payslipMetadata               PayslipMetadata[]
   payrollTransfers              PayrollTransfer[]
+  payrollSettlements            PayrollSettlement[]
+  payrollSettlementLines        PayrollSettlementLine[]
   bulkJobs                      BulkJob[]
   bulkJobErrors                 BulkJobError[]
   webhookSubscriptions          WebhookSubscription[]
@@ -339,6 +341,27 @@ enum PayrollTransferStatus {
   PREPARED
   SENT
   ACKNOWLEDGED
+  FAILED
+}
+
+enum PayrollSettlementMethod {
+  BANK_TRANSFER
+  MOBILE_MONEY
+  CASH
+  OTHER
+}
+
+enum PayrollSettlementStatus {
+  RECORDED
+  BANK_CONFIRMED
+  PARTIAL
+  FAILED
+  RECONCILED
+}
+
+enum PayrollSettlementLineStatus {
+  RECORDED
+  CONFIRMED
   FAILED
 }
 
@@ -844,7 +867,7 @@ model PayrollConfiguration {
   jurisdictionCode String
   providerCode     String
   rulesetVersion   String
-  currency         String                     @default("EUR")
+  currency         String                     @default("CDF")
   status           PayrollConfigurationStatus @default(DRAFT)
   effectiveFrom    DateTime                   @db.Date
   effectiveTo      DateTime?                  @db.Date
@@ -866,7 +889,7 @@ model CompensationRecord {
   code            String
   label           String
   amountMinor     Int
-  currency        String                @default("EUR")
+  currency        String                @default("CDF")
   frequency       CompensationFrequency
   effectiveFrom   DateTime              @db.Date
   effectiveTo     DateTime?             @db.Date
@@ -905,6 +928,7 @@ model PayrollPeriod {
   inputs                 PayrollInput[]
   results                PayrollResult[]
   transfers              PayrollTransfer[]
+  settlements            PayrollSettlement[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, periodStart, periodEnd])
@@ -920,7 +944,7 @@ model PayrollInput {
   code            String
   label           String
   amountMinor     Int
-  currency        String           @default("EUR")
+  currency        String           @default("CDF")
   sourceReference String?
   createdAt       DateTime         @default(now())
   organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -939,7 +963,7 @@ model PayrollResult {
   grossMinor             Int                 @default(0)
   deductionsMinor        Int                 @default(0)
   netMinor               Int                 @default(0)
-  currency               String              @default("EUR")
+  currency               String              @default("CDF")
   status                 PayrollResultStatus @default(BLOCKED)
   calculationVersion     String?
   blockedReason          String?
@@ -952,6 +976,7 @@ model PayrollResult {
   employee               Employee            @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   corrections            PayrollCorrection[]
   payslip                PayslipMetadata?
+  settlementLines        PayrollSettlementLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, periodId, employeeId])
@@ -1014,6 +1039,52 @@ model PayrollTransfer {
 
   @@unique([organizationId, id])
   @@index([organizationId, periodId, direction, status, id])
+}
+
+model PayrollSettlement {
+  id                   String                  @id @default(uuid())
+  organizationId       String
+  periodId             String
+  method               PayrollSettlementMethod
+  status               PayrollSettlementStatus @default(RECORDED)
+  bankName             String?
+  externalReference    String?
+  totalAmountMinor     Int
+  currency             String                  @default("CDF")
+  executedAt           DateTime?               @db.Date
+  notes                String?
+  recordedByMembershipId String
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  period               PayrollPeriod           @relation(fields: [organizationId, periodId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lines                PayrollSettlementLine[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, periodId, status, executedAt, id])
+}
+
+model PayrollSettlementLine {
+  id             String                       @id @default(uuid())
+  organizationId String
+  settlementId   String
+  resultId       String
+  employeeId     String
+  amountMinor    Int
+  currency       String                       @default("CDF")
+  status         PayrollSettlementLineStatus  @default(RECORDED)
+  externalReference String?
+  executedAt     DateTime?                    @db.Date
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  settlement     PayrollSettlement            @relation(fields: [organizationId, settlementId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  result         PayrollResult                @relation(fields: [organizationId, resultId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee                    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, settlementId, resultId])
+  @@index([organizationId, settlementId, status, id])
 }
 
 model BulkJob {
@@ -1517,6 +1588,7 @@ model Employee {
   compensationRecords    CompensationRecord[]
   payrollInputs          PayrollInput[]
   payrollResults         PayrollResult[]
+  payrollSettlementLines PayrollSettlementLine[]
   complianceRequests     ComplianceRequest[]
   membership             Membership?
   organization           Organization             @relation(fields: [organizationId], references: [id])
