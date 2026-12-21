@@ -600,6 +600,10 @@ try {
   const certification = await certificationCreated.json() as { id: string };
   const renewalCreated = await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}/renewals`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `renewal-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ issuedAt: "2027-01-16", expiresAt: "2028-01-15" }) });
   assert.equal(renewalCreated.status, 201);
+  const renewal = await renewalCreated.json() as { id: string };
+  const renewalDetail = await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}/renewals/${renewal.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(renewalDetail.status, 200);
+  assert.equal((await renewalDetail.json() as { id: string }).id, renewal.id);
   const renewalList = await fetch(`${demo.url}/api/v1/training-certifications/${certification.id}/renewals`, { headers: headers(demo.operator, demo.organizationId) });
   assert.equal(renewalList.status, 200);
   assert.equal((await renewalList.json() as { length: number }).length, 1);
