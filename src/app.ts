@@ -17,7 +17,7 @@ import {
   onboardingCasePage, onboardingCasePatch, onboardingTaskInput, onboardingTaskPage, onboardingTaskPatch,
   task, tasks, updateCase, updateTask
 } from "./onboarding.js";
-import { createDocument, deleteDocument, document, documentInput, documentPage, documentPatch, documents, updateDocument } from "./documents.js";
+import { createDocument, deleteDocument, document, documentInput, documentPage, documentPatch, documents, downloadDocumentContent, updateDocument, uploadDocumentContent } from "./documents.js";
 import { cases as offboardingCases, createCase as createOffboardingCase, createTask as createOffboardingTask, deleteCase as deleteOffboardingCase, deleteTask as deleteOffboardingTask, offboardingCase, offboardingCaseInput, offboardingCasePage, offboardingCasePatch, offboardingTaskInput, offboardingTaskPage, offboardingTaskPatch, task as offboardingTask, tasks as offboardingTasks, updateCase as updateOffboardingCase, updateTask as updateOffboardingTask } from "./offboarding.js";
 import { createTimeEntry, deleteTimeEntry, timeEntries, timeEntry, timeEntryInput, timeEntryPage, timeEntryPatch, updateTimeEntry } from "./time.js";
 import { balance, balanceInput, balancePage, balancePatch, balances, createBalance, createPolicy, deletePolicy, policies, policy, policyInput, policyPage, policyPatch, updateBalance, updatePolicy } from "./leave_admin.js";
@@ -55,6 +55,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     bodyLimit: 32 * 1024,
     requestIdHeader: false, genReqId: () => randomUUID()
   });
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
   app.register(rateLimit, {
     global: true,
     max: 120,
@@ -278,6 +279,16 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:read", (tx, access) => document(tx, access, id.parse(request.params.id))));
   app.patch<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => updateDocument(tx, access, id.parse(request.params.id), documentPatch.parse(request.body))));
   app.delete<{ Params: { id: string } }>("/api/v1/documents/:id", request => scoped(request, "hr:documents:write", (tx, access) => deleteDocument(tx, access, id.parse(request.params.id))));
+  app.put<{ Params: { id: string }; Body: Buffer }>("/api/v1/documents/:id/content", { bodyLimit: 50 * 1024 * 1024 }, async (request, reply) => {
+    const contentType = typeof request.headers["x-siper-content-type"] === "string"
+      ? request.headers["x-siper-content-type"] : "application/octet-stream";
+    const result = await scoped(request, "hr:documents:write", (tx, access) => uploadDocumentContent(tx, access, id.parse(request.params.id), request.body, contentType));
+    return reply.send(result);
+  });
+  app.get<{ Params: { id: string } }>("/api/v1/documents/:id/content", async (request, reply) => {
+    const result = await scoped(request, "hr:documents:read", (tx, access) => downloadDocumentContent(tx, access, id.parse(request.params.id)));
+    return reply.type(result.contentType).send(result.body);
+  });
   app.get("/api/v1/offboarding/cases", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingCases(tx, access, offboardingCasePage.parse(request.query))));
   app.post("/api/v1/offboarding/cases", async (request, reply) => { const created = await scoped(request, "hr:offboarding:write", (tx, access) => createOffboardingCase(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), offboardingCaseInput.parse(request.body))); return reply.code(201).header("Location", "/api/v1/offboarding/cases/" + created.id).send(created); });
   app.get<{ Params: { id: string } }>("/api/v1/offboarding/cases/:id", request => scoped(request, "hr:offboarding:read", (tx, access) => offboardingCase(tx, access, id.parse(request.params.id))));

@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const startedAt = Date.now();
+const objectRoot = `.siper-demo/objects-${process.pid}`;
 const child = spawn(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/demo.ts"], {
   cwd: process.cwd(),
-  env: { ...process.env, SIPER_DEMO_PORT: "0" },
+  env: { ...process.env, SIPER_DEMO_PORT: "0", SIPER_OBJECT_ROOT: objectRoot, SIPER_OBJECT_ENCRYPTION_KEY: "11".repeat(32) },
   stdio: "ignore",
   windowsHide: true
 });
@@ -274,6 +275,14 @@ try {
   });
   assert.equal(documentCreated.status, 201);
   const document = await documentCreated.json() as { id: string };
+  const documentContent = Buffer.from("SIPER encrypted document smoke content");
+  const documentUploaded = await fetch(`${demo.url}/api/v1/documents/${document.id}/content`, {
+    method: "PUT", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/octet-stream", "X-Siper-Content-Type": "application/pdf" }, body: documentContent
+  });
+  assert.equal(documentUploaded.status, 200);
+  const documentDownloaded = await fetch(`${demo.url}/api/v1/documents/${document.id}/content`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(documentDownloaded.status, 200);
+  assert.equal(await documentDownloaded.arrayBuffer().then(value => Buffer.from(value).toString()), documentContent.toString());
   const documentReview = await fetch(`${demo.url}/api/v1/documents/${document.id}`, {
     method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "UNDER_REVIEW" })
   });
@@ -858,4 +867,5 @@ try {
   console.log("SIPER smoke checks passed");
 } finally {
   stop();
+  await rm(objectRoot, { recursive: true, force: true });
 }

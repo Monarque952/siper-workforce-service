@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { ApiError } from "./errors.js";
+import { getObject, putObject, checksum } from "./object-storage.js";
 import type { Access } from "./workforce.js";
 
 type Db = Prisma.TransactionClient;
@@ -25,3 +26,36 @@ export async function document(db: Db, access: Access, documentId: string) { con
 export function createDocument(db: Db, access: Access, key: string, input: z.infer<typeof documentInput>) { return once(db, access, key, input, async resourceId => { const employee = await db.employee.findFirst({ where: { id: input.employeeId, ...employeeWhere(access) }, select: { id: true } }); if (!employee) throw new ApiError(422, "invalid_reference"); await db.employeeDocument.create({ data: { id: resourceId, organizationId: access.organizationId, employeeId: input.employeeId, type: input.type, name: input.name, storageKey: input.storageKey, contentType: input.contentType, sizeBytes: input.sizeBytes, checksum: input.checksum, expiresAt: input.expiresAt ? new Date(`${input.expiresAt}T00:00:00.000Z`) : undefined, notes: input.notes }, select: { id: true } }); }); }
 export async function updateDocument(db: Db, access: Access, documentId: string, input: z.infer<typeof documentPatch>) { const current = await db.employeeDocument.findFirst({ where: { id: documentId, organizationId: access.organizationId, deletedAt: null, employee: employeeWhere(access) }, select: { status: true } }); if (!current) throw new ApiError(404, "not_found"); if (input.status && !allowed(current.status, input.status)) throw new ApiError(409, "invalid_transition"); return db.employeeDocument.update({ where: { id: documentId }, data: { name: input.name, status: input.status, expiresAt: input.expiresAt === undefined ? undefined : input.expiresAt ? new Date(`${input.expiresAt}T00:00:00.000Z`) : null, notes: input.notes, verifiedAt: input.status === "ACCEPTED" ? new Date() : input.status === undefined ? undefined : null }, select }); }
 export async function deleteDocument(db: Db, access: Access, documentId: string) { const current = await db.employeeDocument.findFirst({ where: { id: documentId, organizationId: access.organizationId, deletedAt: null, employee: employeeWhere(access) }, select: { id: true } }); if (!current) throw new ApiError(404, "not_found"); return db.employeeDocument.update({ where: { id: documentId }, data: { deletedAt: new Date(), status: "EXPIRED" }, select }); }
+
+export async function uploadDocumentContent(db: Db, access: Access, documentId: string, body: Buffer, contentType: string) {
+  const current = await db.employeeDocument.findFirst({ where: { id: documentId, organizationId: access.organizationId, deletedAt: null, employee: employeeWhere(access) }, select: { status: true } });
+  if (!current) throw new ApiError(404, "not_found");
+  if (!["REQUESTED", "UPLOADED", "REJECTED"].includes(current.status)) throw new ApiError(409, "document_content_immutable");
+  if (!body.length) throw new ApiError(422, "document_content_empty");
+  if (!/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/.test(contentType)) throw new ApiError(400, "invalid_content_type");
+  const storageKey = `documents/${access.organizationId}/${documentId}`;
+  let stored: { sizeBytes: number; checksum: string };
+  try { stored = await putObject(storageKey, body); }
+  catch (error) {
+    const code = error instanceof Error ? error.message : "object_storage_failed";
+    throw new ApiError(code === "object_size_invalid" ? 413 : 503, code);
+  }
+  try {
+    return await db.employeeDocument.update({ where: { id: documentId }, data: { storageKey, contentType: contentType || "application/octet-stream", sizeBytes: stored.sizeBytes, checksum: stored.checksum, status: "UPLOADED", verifiedAt: null }, select });
+  } catch (error) {
+    throw new ApiError(503, "document_metadata_update_failed");
+  }
+}
+
+export async function downloadDocumentContent(db: Db, access: Access, documentId: string) {
+  const row = await db.employeeDocument.findFirst({ where: { id: documentId, organizationId: access.organizationId, deletedAt: null, employee: employeeWhere(access) }, select: { storageKey: true, contentType: true, checksum: true } });
+  if (!row) throw new ApiError(404, "not_found");
+  let body: Buffer;
+  try { body = await getObject(row.storageKey); }
+  catch (error) {
+    const code = error instanceof Error ? error.message : "object_storage_failed";
+    throw new ApiError(code === "object_storage_not_configured" ? 503 : 404, code === "object_storage_not_configured" ? code : "document_object_not_found");
+  }
+  if (checksum(body) !== row.checksum) throw new ApiError(503, "document_object_checksum_mismatch");
+  return { body, contentType: row.contentType };
+}

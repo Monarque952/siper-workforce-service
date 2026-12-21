@@ -1209,6 +1209,50 @@ paths:
     get: { operationId: getEmployeeDocument, summary: Get document metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
     patch: { operationId: updateEmployeeDocument, summary: Update document status or metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '200': { description: Updated document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
     delete: { operationId: deleteEmployeeDocument, summary: Logically delete document metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Deleted document metadata, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/documents/{id}/content:
+    parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }]
+    put:
+      operationId: uploadEmployeeDocumentContent
+      summary: Upload encrypted document content
+      description: Requires hr:documents:write. SIPER encrypts content with the configured object-storage key, stores it atomically and updates the metadata checksum and size. The request body is binary and is limited to 50 MB.
+      parameters:
+        - name: X-Siper-Content-Type
+          in: header
+          schema: { type: string, maxLength: 120, default: application/octet-stream }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Updated document metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecruitingResource' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      operationId: downloadEmployeeDocumentContent
+      summary: Download document content
+      description: Requires hr:documents:read. The object is decrypted in memory only after tenant and establishment authorization and its checksum is verified.
+      responses:
+        '200':
+          description: Decrypted document bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/offboarding/cases:
     get: { operationId: listOffboardingCases, summary: List offboarding cases, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Offboarding case page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
     post: { operationId: createOffboardingCase, summary: Create offboarding case, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created offboarding case, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
