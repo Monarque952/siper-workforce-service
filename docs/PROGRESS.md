@@ -51,7 +51,7 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 ## Next increments
 
 1. Select and validate the payroll jurisdiction, provider and ruleset, then implement synthetic compliance calculations.
-2. Add validated bulk adapters for the remaining resource types; employee and contract CSV processing, workflow/notification in-app execution and the Phase 6 signed webhook worker are delivered.
+2. Add validated bulk adapters for the remaining resource types; employee, contract and attendance CSV processing, workflow/notification in-app execution and the Phase 6 signed webhook worker are delivered.
 3. Qualify the live Monarque Auth contract, choose the production object-storage/antivirus and notification providers, and complete the RDC payroll ruleset.
 4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6, then exercise VPS backup/restore and incident runbooks.
 

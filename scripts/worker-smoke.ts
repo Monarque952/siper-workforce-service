@@ -27,6 +27,8 @@ const importJobId = randomUUID();
 const exportJobId = randomUUID();
 const contractImportJobId = randomUUID();
 const contractExportJobId = randomUUID();
+const attendanceImportJobId = randomUUID();
+const attendanceExportJobId = randomUUID();
 const workerEmployeeNumber = `WORKER-BULK-${Date.now()}`;
 const contractEmployeeNumber = `WORKER-CONTRACT-${Date.now()}`;
 
@@ -77,10 +79,13 @@ try {
   await putObject(`bulk/${organizationId}/${contractImportJobId}/input.csv`, Buffer.from(`employeeNumber,type,startDate,endDate\n${contractEmployeeNumber},PERMANENT,2026-01-01,\n`));
   await db.bulkJob.create({ data: { id: contractImportJobId, organizationId, kind: "IMPORT", resourceType: "contracts", status: "QUEUED", inputObjectKey: `bulk/${organizationId}/${contractImportJobId}/input.csv`, rowCount: 1, requestedByMembershipId: randomUUID() } });
   await db.bulkJob.create({ data: { id: contractExportJobId, organizationId, kind: "EXPORT", resourceType: "contracts", status: "QUEUED", requestedByMembershipId: randomUUID() } });
+  await putObject(`bulk/${organizationId}/${attendanceImportJobId}/input.csv`, Buffer.from(`employeeNumber,date,status,note\n${contractEmployeeNumber},2026-02-01,PRESENT,Worker smoke attendance\n`));
+  await db.bulkJob.create({ data: { id: attendanceImportJobId, organizationId, kind: "IMPORT", resourceType: "attendance", status: "QUEUED", inputObjectKey: `bulk/${organizationId}/${attendanceImportJobId}/input.csv`, rowCount: 1, requestedByMembershipId: randomUUID() } });
+  await db.bulkJob.create({ data: { id: attendanceExportJobId, organizationId, kind: "EXPORT", resourceType: "attendance", status: "QUEUED", requestedByMembershipId: randomUUID() } });
 
   const worker = await import("../src/worker.js");
   const result = await worker.runWorkerOnce();
-  assert.deepEqual(result, { outbox: 1, webhooks: 2, bulk: 4 });
+  assert.deepEqual(result, { outbox: 1, webhooks: 2, bulk: 6 });
   assert.equal(bodies.length, 2);
   assert.deepEqual(JSON.parse(bodies[0]!), payload);
   assert(receivedSignatures.some((signature, index) => signature === `sha256=${createHmac("sha256", secret).update(bodies[index]!).digest("hex")}`));
@@ -110,6 +115,13 @@ try {
   assert.equal(contractRollback.rollbackReference, `bulk:${contractImportJobId}:rolled-back`);
   const rolledBackContract = await db.contract.findUniqueOrThrow({ where: { id: importedContract.id } });
   assert.equal(rolledBackContract.status, "TERMINATED");
+  const importedAttendanceJob = await db.bulkJob.findUniqueOrThrow({ where: { id: attendanceImportJobId } });
+  assert.equal(importedAttendanceJob.status, "SUCCEEDED");
+  const importedAttendance = await db.attendance.findFirstOrThrow({ where: { organizationId, employee: { employeeNumber: contractEmployeeNumber }, date: new Date("2026-02-01T00:00:00.000Z") } });
+  const attendanceRollback = await db.$transaction(tx => rollbackBulkImport(tx, organizationId, attendanceImportJobId));
+  assert.equal(attendanceRollback.rollbackReference, `bulk:${attendanceImportJobId}:rolled-back`);
+  const rolledBackAttendance = await db.attendance.findUniqueOrThrow({ where: { id: importedAttendance.id } });
+  assert(rolledBackAttendance.deletedAt);
   const exportedJob = await db.bulkJob.findUniqueOrThrow({ where: { id: exportJobId } });
   assert.equal(exportedJob.status, "SUCCEEDED");
   assert(exportedJob.outputObjectKey);
@@ -118,11 +130,16 @@ try {
   assert.equal(contractExportedJob.status, "SUCCEEDED");
   assert(contractExportedJob.outputObjectKey);
   assert((await getObject(contractExportedJob.outputObjectKey)).toString().includes(contractEmployeeNumber));
-  console.log("worker smoke: outbox, webhook delivery and executable employee/contract CSV import/export/rollback passed");
+  const attendanceExportedJob = await db.bulkJob.findUniqueOrThrow({ where: { id: attendanceExportJobId } });
+  assert.equal(attendanceExportedJob.status, "SUCCEEDED");
+  assert(attendanceExportedJob.outputObjectKey);
+  assert((await getObject(attendanceExportedJob.outputObjectKey)).toString().includes(contractEmployeeNumber));
+  console.log("worker smoke: outbox, webhook delivery and executable employee/contract/attendance CSV import/export/rollback passed");
 } finally {
   await db.bulkJobError.deleteMany({ where: { organizationId } });
   await db.bulkJobMutation.deleteMany({ where: { organizationId } });
   await db.bulkJob.deleteMany({ where: { organizationId } });
+  await db.attendance.deleteMany({ where: { organizationId } });
   await db.contract.deleteMany({ where: { organizationId } });
   await db.employee.deleteMany({ where: { organizationId } });
   await db.establishment.deleteMany({ where: { organizationId } });
