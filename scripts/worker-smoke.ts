@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { rm } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import { getObject, putObject } from "../src/object-storage.js";
+import { rollbackBulkImport } from "../src/bulk-processing.js";
 
 const db = new PrismaClient();
 const objectRoot = `.siper-worker-smoke-${process.pid}`;
@@ -90,6 +91,11 @@ try {
   assert.equal(importedJob.status, "SUCCEEDED");
   assert.equal(importedJob.processedCount, 1);
   assert(await db.employee.findFirst({ where: { organizationId, employeeNumber: workerEmployeeNumber } }));
+  const rollback = await db.$transaction(tx => rollbackBulkImport(tx, organizationId, importJobId));
+  assert.equal(rollback.rollbackReference, `bulk:${importJobId}:rolled-back`);
+  const rolledBackEmployee = await db.employee.findFirstOrThrow({ where: { organizationId, employeeNumber: workerEmployeeNumber } });
+  assert.equal(rolledBackEmployee.status, "INACTIVE");
+  assert(rolledBackEmployee.archivedAt);
   const exportedJob = await db.bulkJob.findUniqueOrThrow({ where: { id: exportJobId } });
   assert.equal(exportedJob.status, "SUCCEEDED");
   assert(exportedJob.outputObjectKey);
@@ -97,6 +103,7 @@ try {
   console.log("worker smoke: outbox, webhook delivery and executable CSV import/export passed");
 } finally {
   await db.bulkJobError.deleteMany({ where: { organizationId } });
+  await db.bulkJobMutation.deleteMany({ where: { organizationId } });
   await db.bulkJob.deleteMany({ where: { organizationId } });
   await db.employee.deleteMany({ where: { organizationId } });
   await db.establishment.deleteMany({ where: { organizationId } });
