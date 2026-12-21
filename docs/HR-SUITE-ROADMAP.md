@@ -123,6 +123,17 @@ Exit criteria: payroll is reproducible, approvals are explicit, corrections do n
 
 ### Phase 6 — integrations, reporting and compliance hardening
 
+The first Phase 6 increment is now delivered as a provider-neutral control plane. It records every job, delivery, retry, legal hold and compliance request without pretending to perform an external side effect that still requires a selected provider or worker.
+
+Delivered in the neutral foundation:
+
+- bulk import/export jobs with explicit states, row-level errors and cancellation/rollback references;
+- webhook subscriptions and replay-protected delivery metadata with retry states, attempt counters and signatures;
+- retention policy metadata, legal holds and subject-access/export/anonymization/deletion request workflows;
+- tenant-scoped permissions, idempotent commands, audit/outbox mutation coverage and OpenAPI contracts.
+
+Remaining for the production integration increment:
+
 Deliverables:
 
 - validated bulk import/export jobs with preview, errors and rollback strategy;
@@ -186,4 +197,4 @@ This prevents the original 100% delivery indicator from hiding the newly approve
 | 3 — talent and development | In progress | Performance goals/reviews and training course/session/enrollment/certification cores v1 are delivered with scoped lifecycle states; calibration, 360 feedback, improvement plans and learning-provider integrations remain. |
 | 4 — expenses and workforce planning | In progress | Expense report/item core v1 with receipt/accounting references, workforce budget/headcount/opening core v1, succession readiness and travel requests are delivered; forecasting and compensation linkage remain. |
 | 5 — compensation and payroll | Gated | Requires jurisdiction and provider decisions. |
-| 6 — integrations and compliance | Planned | Depends on the event, job and retention foundations. |
+| 6 — integrations and compliance | In progress | Provider-neutral bulk jobs, webhook delivery metadata, retention/legal-hold metadata and compliance request workflows are delivered; external workers, connectors, storage and production runbooks remain. |
