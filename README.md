@@ -75,6 +75,8 @@ The default address is `http://127.0.0.1:3000`. `GET /health`, `GET /health/read
 
 The asynchronous outbox/webhook worker is a separate process on the VPS. Start it after migrations with `npm run worker` (or run one deterministic tick with `npm run worker:once`). Configure webhook secret values through the deployment secret store using the `SIPER_WEBHOOK_SECRET_<SHA256_REFERENCE_PREFIX>` convention; SIPER stores only the reference, never the secret. CI exercises the full worker path against PostgreSQL with an ephemeral signed HTTP receiver.
 
+For the reproducible VPS deployment shape, use [docker-compose.vps.yml](docker-compose.vps.yml) with the [VPS deployment runbook](docs/VPS-DEPLOYMENT.md). PostgreSQL migrations are an explicit `migrate` job; the API and worker remain separate restartable processes.
+
 ## License
 
 This repository is publicly readable under the SIPER Source-Available License. Reading the source is permitted. Use, copying, modification, integration, deployment, sublicensing and redistribution require prior written authorization from the copyright holder. See [LICENSE](./LICENSE).

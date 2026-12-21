@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-siper}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-siper}
+    volumes:
+      - siper-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-siper} -d ${POSTGRES_DB:-siper}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [siper-private]
+
+  migrate:
+    build: .
+    profiles: [ops]
+    restart: "no"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-siper}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-siper}
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [siper-private]
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-siper}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-siper}
+    ports:
+      - "${SIPER_HTTP_PORT:-3000}:3000"
+    command: ["node", "dist/server.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [siper-private]
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-siper}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-siper}
+      SIPER_WORKER_AUTOSTART: "1"
+    command: ["node", "dist/worker-entry.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [siper-private]
+
+volumes:
+  siper-postgres:
+
+networks:
+  siper-private:

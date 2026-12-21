@@ -53,6 +53,14 @@ jobs:
         run: npm run lint
       - name: Build API
         run: npm run build
+      - name: Build VPS deployment image
+        run: docker build --tag siper-workforce-service:ci .
+      - name: Validate VPS Compose topology
+        env:
+          POSTGRES_PASSWORD: ci-only-validation-secret
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.vps.yml config --quiet
       - name: Validate OpenAPI contract
         run: npm run api:lint
       - name: Run synthetic authorization smoke checks
