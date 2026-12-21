@@ -96,10 +96,26 @@ async function processImport(db: DbClient, job: { id: string; organizationId: st
   if (validation.errors.length) throw new Error("bulk_preview_errors_present");
   await db.$transaction(async tx => {
     for (const item of validation.valid) {
-      await tx.employee.create({ data: { organizationId: job.organizationId, employeeNumber: item.employee.employeeNumber, firstName: item.employee.firstName, lastName: item.employee.lastName, establishmentId: item.employee.establishmentId, departmentId: item.employee.departmentId, positionId: item.employee.positionId, email: item.employee.email, phone: item.employee.phone, birthDate: item.employee.birthDate ? new Date(`${item.employee.birthDate}T00:00:00.000Z`) : undefined } });
+      const employee = await tx.employee.create({ data: { organizationId: job.organizationId, employeeNumber: item.employee.employeeNumber, firstName: item.employee.firstName, lastName: item.employee.lastName, establishmentId: item.employee.establishmentId, departmentId: item.employee.departmentId, positionId: item.employee.positionId, email: item.employee.email, phone: item.employee.phone, birthDate: item.employee.birthDate ? new Date(`${item.employee.birthDate}T00:00:00.000Z`) : undefined }, select: { id: true } });
+      await tx.bulkJobMutation.create({ data: { id: randomUUID(), organizationId: job.organizationId, jobId: job.id, resourceType: "employees", resourceId: employee.id, action: "CREATED" }, select: { id: true } });
     }
   });
   await db.bulkJob.update({ where: { id: job.id }, data: { status: "SUCCEEDED", rowCount: parsed.rows.length, processedCount: parsed.rows.length, errorCount: 0, completedAt: new Date(), errorSummary: Prisma.JsonNull, rollbackReference: `bulk:${job.id}:transaction-rollback` } });
+}
+
+export async function rollbackBulkImport(db: Db, organizationId: string, jobId: string) {
+  const job = await db.bulkJob.findFirst({ where: { organizationId, id: jobId }, select: { status: true, kind: true, resourceType: true, completedAt: true } });
+  if (!job) throw new Error("bulk_job_not_found");
+  if (job.kind !== "IMPORT" || job.resourceType !== "employees") throw new Error("bulk_rollback_not_supported");
+  if (job.status !== "SUCCEEDED" || !job.completedAt) throw new Error("bulk_job_not_succeeded");
+  const mutations = await db.bulkJobMutation.findMany({ where: { organizationId, jobId, rolledBackAt: null }, select: { id: true, resourceId: true } });
+  if (!mutations.length) throw new Error("bulk_already_rolled_back");
+  const employees = await db.employee.findMany({ where: { organizationId, id: { in: mutations.map(mutation => mutation.resourceId) } }, select: { id: true, status: true, archivedAt: true, updatedAt: true } });
+  if (employees.length !== mutations.length || employees.some(employee => employee.status !== "ACTIVE" || employee.archivedAt || employee.updatedAt > job.completedAt!)) throw new Error("bulk_rollback_conflict");
+  const now = new Date();
+  await db.employee.updateMany({ where: { organizationId, id: { in: mutations.map(mutation => mutation.resourceId) }, status: "ACTIVE", archivedAt: null }, data: { status: "INACTIVE", archivedAt: now } });
+  await db.bulkJobMutation.updateMany({ where: { organizationId, jobId, rolledBackAt: null }, data: { rolledBackAt: now } });
+  return db.bulkJob.update({ where: { id: jobId }, data: { rollbackReference: `bulk:${jobId}:rolled-back`, errorSummary: { rolledBackCount: mutations.length } as Prisma.InputJsonValue }, select: { id: true, rollbackReference: true } });
 }
 
 async function processExport(db: DbClient, job: { id: string; organizationId: string }) {

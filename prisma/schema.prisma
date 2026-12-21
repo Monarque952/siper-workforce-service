@@ -64,6 +64,7 @@ model Organization {
   payrollSettlementLines        PayrollSettlementLine[]
   bulkJobs                      BulkJob[]
   bulkJobErrors                 BulkJobError[]
+  bulkJobMutations              BulkJobMutation[]
   webhookSubscriptions          WebhookSubscription[]
   webhookDeliveries             WebhookDelivery[]
   retentionPolicies             RetentionPolicy[]
@@ -1143,9 +1144,27 @@ model BulkJob {
   updatedAt            DateTime      @updatedAt
   organization         Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   errors               BulkJobError[]
+  mutations            BulkJobMutation[]
 
   @@unique([organizationId, id])
   @@index([organizationId, kind, status, createdAt, id])
+}
+
+model BulkJobMutation {
+  id             String    @id @default(uuid())
+  organizationId String
+  jobId          String
+  resourceType   String
+  resourceId     String
+  action         String
+  rolledBackAt   DateTime?
+  createdAt      DateTime  @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  job            BulkJob   @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, jobId, resourceType, resourceId])
+  @@index([organizationId, jobId, rolledBackAt, id])
 }
 
 model BulkJobError {

@@ -8,7 +8,7 @@ Phase 6 control-plane endpoints cover bulk jobs, webhook subscriptions/deliverie
 
 Workflow endpoints provide tenant-scoped definitions, instances, approval tasks, time-bounded delegations and in-app notifications. A task can only be decided by its effective assignee; completion/rejection updates the instance and notifies its requester. External email, SMS and push providers are intentionally separate adapters.
 
-Bulk jobs support encrypted CSV upload, preview and row-level validation for `employees`, followed by a queued worker import or export. Imports run in one database transaction and expose a rollback reference; invalid previews cannot be queued. Unsupported resource types fail explicitly instead of being silently accepted.
+Bulk jobs support encrypted CSV upload, preview and row-level validation for `employees`, followed by a queued worker import or export. Imports run in one database transaction and record every created resource. `POST /bulk-jobs/{id}/rollback` performs a compensating archive only when those records remain unchanged, marks the mutation ledger and exposes a rollback reference; invalid previews cannot be queued. Unsupported resource types fail explicitly instead of being silently accepted.
 
 For the RDC deployment, payroll settlement endpoints record bank/company payment operations and agent-level references only; they never initiate a transfer. See [Phase 6 decisions](PHASE6-DECISIONS.md).
 
