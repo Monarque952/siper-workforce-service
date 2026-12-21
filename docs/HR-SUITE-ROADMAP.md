@@ -124,7 +124,7 @@ Exit criteria: payroll is reproducible, approvals are explicit, corrections do n
 
 ### Phase 6 — integrations, reporting and compliance hardening
 
-The first Phase 6 increment is now delivered as a provider-neutral control plane. It records every job, delivery, retry, legal hold, compliance request and RDC payroll settlement without pretending to perform an external side effect that still requires a selected provider or worker.
+The first Phase 6 increment is now delivered as a provider-neutral control plane. It records every job, delivery, retry, legal hold, compliance request and RDC payroll settlement. The outbox/webhook worker is now executable, transactionally leased and CI-tested; provider-specific connectors and storage policies remain explicit deployment gates.
 
 Delivered in the neutral foundation:
 
@@ -138,7 +138,7 @@ Remaining for the production integration increment:
 Deliverables:
 
 - validated bulk import/export jobs with preview, errors and rollback strategy;
-- webhooks and event subscriptions with signatures, retries and replay protection;
+- provider-specific webhook consumers and event connectors (the generic signed outbox/webhook worker is delivered);
 - connectors for approved accounting, calendar, storage, e-signature and payroll providers;
 - advanced workforce, compliance and operational reports;
 - retention, legal hold, subject-access and deletion/anonymization workflows;
@@ -192,10 +192,10 @@ This prevents the original 100% delivery indicator from hiding the newly approve
 
 | Phase | Status | Evidence |
 |---|---|---|
-| 0 — platform foundations | In progress | Audit, transactional outbox and the API rate-limit baseline are delivered; workflow, notifications, files, jobs, shared-store limiting and remaining CI gates remain to deliver. |
+| 0 — platform foundations | In progress | Audit, transactional outbox, PostgreSQL-leased worker, API rate-limit baseline and asynchronous job metadata are delivered; workflow execution, notifications, files/object storage, shared-store limiting and remaining CI gates remain to deliver. |
 | 1 — recruiting and employee lifecycle | In progress | Recruiting core v1, onboarding core v1, document metadata core v1 and offboarding process core v1 are delivered with state transitions, authorization, idempotence, audit/outbox and smoke coverage. Binary storage, e-signature and access-revocation integrations remain in this phase. |
 | 2 — time, schedules and leave administration | In progress | Time-entry, leave-policy/balance, holiday calendar, weekly work-schedule, shifts, overtime-calculation, telework and annual accrual/carry-over cores are delivered; annual runs are idempotent and never overwrite existing balances. Rotation optimization, geofencing, prorating and payroll valuation remain. |
 | 3 — talent and development | In progress | Performance goals/reviews and training course/session/enrollment/certification cores v1 are delivered with scoped lifecycle states; calibration, 360 feedback, improvement plans and learning-provider integrations remain. |
 | 4 — expenses and workforce planning | In progress | Expense report/item core v1 with receipt/accounting references, workforce budget/headcount/opening core v1, succession readiness and travel requests are delivered; forecasting and compensation linkage remain. |
 | 5 — compensation and payroll | Gated | Requires jurisdiction and provider decisions. |
-| 6 — integrations and compliance | In progress | Provider-neutral bulk jobs, webhook delivery metadata, retention/legal-hold metadata and compliance request workflows are delivered; external workers, connectors, storage and production runbooks remain. |
+| 6 — integrations and compliance | In progress | Provider-neutral bulk jobs, executable signed outbox/webhook worker, retention/legal-hold metadata and compliance request workflows are delivered; external connectors, object storage and production runbooks remain. |

@@ -8,7 +8,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 
 **First API delivery: 100%**
 
-**Expanded SIRH roadmap: approximately 65% of the functional core**
+**Expanded SIRH roadmap: approximately 68% of the functional core**
 
 | Area | Weight | Completion | Contribution | Evidence |
 |---|---:|---:|---:|---|
@@ -22,7 +22,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Leave requests | 5% | 100% | 5% | Create, list, date filtering, idempotency and explicit status transitions |
 | Dependents | 5% | 100% | 5% | Sensitive scoped records, idempotent creation, listing and eligibility updates |
 | Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
-| CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
+| CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, PostgreSQL worker smoke checks, runtime audit, tag artifact workflow |
 
 The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance, training, expenses, workforce planning, the jurisdiction-neutral payroll foundation and the Phase 6 integration/compliance control plane are delivered incrementally; jurisdictional payroll calculation, external workers/providers, workflow automation and production runbooks remain to be built or gated by business decisions.
 
@@ -55,4 +55,4 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 3. Qualify the live Monarque Auth contract and operational readiness in parallel.
 4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
 
-The delivered result is merged to `main` and validated in GitHub Actions. Functional completeness is separate from live Monarque Auth qualification, deployment, secrets, backups, observability, retention and incident procedures.
+The delivered result is merged to `main` and validated in GitHub Actions. Functional completeness is separate from live Monarque Auth qualification, deployment, provider connectors, object storage, secrets, backups, observability and incident procedures.

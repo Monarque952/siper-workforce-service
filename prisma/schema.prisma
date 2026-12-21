@@ -1153,11 +1153,13 @@ model WebhookDelivery {
   subscriptionId String
   eventId        String
   eventType      String
+  payload        Json?
   payloadSha256  String
   signature      String?
   status         WebhookDeliveryStatus @default(PENDING)
   attempts       Int                   @default(0)
   nextAttemptAt  DateTime              @default(now())
+  lockedAt       DateTime?
   lastError      String?
   deliveredAt    DateTime?
   createdAt      DateTime              @default(now())

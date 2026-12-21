@@ -57,6 +57,10 @@ jobs:
         run: npm run api:lint
       - name: Run synthetic authorization smoke checks
         run: npm run ci:smoke
+      - name: Run outbox and webhook worker smoke checks
+        env:
+          DATABASE_URL: postgresql://siper:siper@localhost:5432/siper
+        run: npm run worker:smoke
       - name: Verify Auth token contract
         run: npm run test:auth-contract
       - name: Audit production dependencies

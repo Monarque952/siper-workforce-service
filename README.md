@@ -73,6 +73,8 @@ The default address is `http://127.0.0.1:3000`. `GET /health`, `GET /health/read
 
 `npm run lint` checks TypeScript for the server and demo. `npm run build` compiles the server into `dist/`. Run `npm run db:generate` after schema changes with the API stopped to release the Prisma engine on Windows. Migrations run separately from server startup.
 
+The asynchronous outbox/webhook worker is a separate process on the VPS. Start it after migrations with `npm run worker` (or run one deterministic tick with `npm run worker:once`). Configure webhook secret values through the deployment secret store using the `SIPER_WEBHOOK_SECRET_<SHA256_REFERENCE_PREFIX>` convention; SIPER stores only the reference, never the secret. CI exercises the full worker path against PostgreSQL with an ephemeral signed HTTP receiver.
+
 ## License
 
 This repository is publicly readable under the SIPER Source-Available License. Reading the source is permitted. Use, copying, modification, integration, deployment, sublicensing and redistribution require prior written authorization from the copyright holder. See [LICENSE](./LICENSE).
