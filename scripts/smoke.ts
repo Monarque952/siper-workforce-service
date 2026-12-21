@@ -749,6 +749,15 @@ try {
   assert.equal((await fetch(`${demo.url}/api/v1/bulk-jobs/${executableBulk.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "FAILED", errorCount: 0 }) })).status, 200);
   assert.equal((await fetch(`${demo.url}/api/v1/bulk-jobs/${executableBulk.id}/rollback`, { method: "POST", headers: headers(demo.operator, demo.organizationId) })).status, 409);
   assert.equal((await fetch(`${demo.url}/api/v1/bulk-jobs/${executableBulk.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 409);
+  const contractBulkCreated = await fetch(`${demo.url}/api/v1/bulk-jobs`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `bulk-contract-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ kind: "IMPORT", resourceType: "contracts" }) });
+  assert.equal(contractBulkCreated.status, 201);
+  const contractBulk = await contractBulkCreated.json() as { id: string };
+  const invalidContractCsv = `employeeNumber,type,startDate,endDate\nUNKNOWN-${startedAt},PERMANENT,2027-01-01,\n`;
+  assert.equal((await fetch(`${demo.url}/api/v1/bulk-jobs/${contractBulk.id}/input`, { method: "PUT", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "text/csv" }, body: invalidContractCsv })).status, 200);
+  const contractPreview = await fetch(`${demo.url}/api/v1/bulk-jobs/${contractBulk.id}/preview`, { method: "POST", headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(contractPreview.status, 200);
+  assert.equal((await contractPreview.json() as { errorCount: number }).errorCount, 1);
+  assert.equal((await fetch(`${demo.url}/api/v1/bulk-jobs/${contractBulk.id}`, { method: "DELETE", headers: headers(demo.operator, demo.organizationId) })).status, 200);
   const webhookCreated = await fetch(`${demo.url}/api/v1/webhook-subscriptions`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `webhook-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ endpointUrl: "https://hooks.example.invalid/siper", eventTypes: ["siper.employee.updated"], signingKeyReference: "vault://synthetic/webhook-key" }) });
   assert.equal(webhookCreated.status, 201);
   const webhook = await webhookCreated.json() as { id: string };
