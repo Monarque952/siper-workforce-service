@@ -644,8 +644,10 @@ try {
   assert.equal(payrollConfigCreated.status, 201);
   const payrollConfig = await payrollConfigCreated.json() as { id: string };
   assert.equal((await fetch(`${demo.url}/api/v1/payroll-configurations/${payrollConfig.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "ACTIVE" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/payroll-configurations/${payrollConfig.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ providerCode: "another-provider" }) })).status, 409);
   const compensationCreated = await fetch(`${demo.url}/api/v1/compensation-records`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `compensation-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, kind: "BASE_SALARY", code: "BASE", label: "Synthetic base salary", amountMinor: 300000, currency: "EUR", frequency: "MONTHLY", effectiveFrom: "2027-01-01" }) });
   assert.equal(compensationCreated.status, 201);
+  assert.equal((await fetch(`${demo.url}/api/v1/compensation-records`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `compensation-overlap-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: visibleBody.items[0]!.id, kind: "BASE_SALARY", code: "BASE", label: "Overlapping salary", amountMinor: 310000, currency: "EUR", frequency: "MONTHLY", effectiveFrom: "2027-01-15" }) })).status, 409);
   const payrollPeriodCreated = await fetch(`${demo.url}/api/v1/payroll-periods`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `payroll-period-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ configurationId: payrollConfig.id, periodStart: "2027-01-01", periodEnd: "2027-01-31" }) });
   assert.equal(payrollPeriodCreated.status, 201);
   const payrollPeriod = await payrollPeriodCreated.json() as { id: string };
@@ -654,12 +656,17 @@ try {
   assert.equal((await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/calculate`, { method: "POST", headers: headers(demo.operator, demo.organizationId) })).status, 200);
   const payrollResults = await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/results`, { headers: headers(demo.reader, demo.organizationId) });
   assert.equal(payrollResults.status, 200);
-  assert.equal((await payrollResults.json() as { items: Array<{ status: string; blockedReason: string }> }).items[0]?.blockedReason, "jurisdiction_ruleset_not_configured");
+  const payrollResultsBody = await payrollResults.json() as { items: Array<{ id: string; status: string; blockedReason: string }> };
+  assert.equal(payrollResultsBody.items[0]?.blockedReason, "jurisdiction_ruleset_not_configured");
   assert.equal((await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED" }) })).status, 409);
+  assert.equal((await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/results/${payrollResultsBody.items[0]!.id}/corrections`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `payroll-correction-blocked-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ kind: "ADJUSTMENT", reason: "Must be blocked", deltaNetMinor: 1 }) })).status, 409);
+  assert.equal((await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/results/${payrollResultsBody.items[0]!.id}/payslip`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `payroll-payslip-blocked-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ objectKey: "s3://synthetic/payslip.pdf", sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", contentType: "application/pdf", sizeBytes: 100 }) })).status, 409);
   const transferCreated = await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/transfers`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `payroll-transfer-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ direction: "EXPORT", providerCode: "synthetic-provider", payloadSha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }) });
   assert.equal(transferCreated.status, 201);
   const transfer = await transferCreated.json() as { id: string };
+  assert.equal((await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/transfers`, { method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `payroll-transfer-mismatch-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ direction: "IMPORT", providerCode: "other-provider" }) })).status, 422);
   assert.equal((await fetch(`${demo.url}/api/v1/payroll-periods/${payrollPeriod.id}/transfers/${transfer.id}`, { method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "SENT" }) })).status, 200);
+  assert.equal((await fetch(`${demo.url}/api/v1/payroll-configurations`, { headers: headers(demo.operator, demo.otherOrganizationId) })).status, 403);
 
   const dependentPayload = { employeeId: visibleBody.items[0]!.id, firstName: "Alex", lastName: "Smoke", relation: "CHILD", birthDate: "2018-04-02", isEligible: true };
   const dependentKey = `dependent-${startedAt}`;
