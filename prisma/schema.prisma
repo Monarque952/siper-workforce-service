@@ -69,6 +69,11 @@ model Organization {
   retentionPolicies             RetentionPolicy[]
   legalHolds                    LegalHold[]
   complianceRequests            ComplianceRequest[]
+  workflowDefinitions           WorkflowDefinition[]
+  workflowInstances             WorkflowInstance[]
+  workflowTasks                 WorkflowTask[]
+  workflowDelegations           WorkflowDelegation[]
+  notifications                 Notification[]
 }
 
 model Establishment {
@@ -416,6 +421,37 @@ enum RetentionPolicyStatus {
   DRAFT
   ACTIVE
   RETIRED
+}
+
+enum WorkflowDefinitionStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum WorkflowInstanceStatus {
+  PENDING
+  IN_PROGRESS
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum WorkflowTaskStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  IN_APP
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  DISMISSED
 }
 
 model HolidayCalendar {
@@ -1251,6 +1287,12 @@ model Membership {
   employee          Employee?            @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   grants            EstablishmentGrant[]
   receipts          CreationReceipt[]
+  workflowInstancesRequested WorkflowInstance[] @relation("WorkflowRequester")
+  workflowTasksAssigned     WorkflowTask[]     @relation("WorkflowTaskAssignee")
+  workflowTasksDelegatedFrom WorkflowTask[]    @relation("WorkflowTaskDelegatedFrom")
+  workflowDelegationsGiven  WorkflowDelegation[] @relation("WorkflowDelegator")
+  workflowDelegationsReceived WorkflowDelegation[] @relation("WorkflowDelegate")
+  notifications              Notification[]
 
   @@unique([organizationId, identityId])
   @@unique([organizationId, id])
@@ -1438,6 +1480,114 @@ model EmployeeDocument {
 
   @@index([organizationId, employeeId, status, id])
   @@index([organizationId, expiresAt])
+}
+
+model WorkflowDefinition {
+  id             String                   @id @default(uuid())
+  organizationId String
+  key            String
+  name           String
+  resourceType   String
+  steps          Json
+  status         WorkflowDefinitionStatus @default(DRAFT)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instances      WorkflowInstance[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, key])
+  @@index([organizationId, resourceType, status, id])
+}
+
+model WorkflowInstance {
+  id                    String                @id @default(uuid())
+  organizationId        String
+  definitionId          String
+  resourceType          String
+  resourceId            String
+  subjectReference      String
+  status                WorkflowInstanceStatus @default(PENDING)
+  requestedByMembershipId String
+  dueAt                 DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  definition            WorkflowDefinition    @relation(fields: [organizationId, definitionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy           Membership            @relation("WorkflowRequester", fields: [organizationId, requestedByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  tasks                 WorkflowTask[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, createdAt, id])
+  @@index([organizationId, resourceType, resourceId, id])
+}
+
+model WorkflowTask {
+  id                    String             @id @default(uuid())
+  organizationId        String
+  instanceId             String
+  stepKey               String
+  label                 String
+  assigneeMembershipId  String
+  delegatedFromMembershipId String?
+  status                WorkflowTaskStatus @default(PENDING)
+  comment               String?
+  dueAt                 DateTime?
+  decidedAt             DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  organization          Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instance              WorkflowInstance   @relation(fields: [organizationId, instanceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignee              Membership         @relation("WorkflowTaskAssignee", fields: [organizationId, assigneeMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  delegatedFrom         Membership?       @relation("WorkflowTaskDelegatedFrom", fields: [organizationId, delegatedFromMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, instanceId, stepKey])
+  @@index([organizationId, assigneeMembershipId, status, id])
+}
+
+model WorkflowDelegation {
+  id                    String     @id @default(uuid())
+  organizationId        String
+  delegatorMembershipId String
+  delegateMembershipId  String
+  startsAt              DateTime
+  endsAt                DateTime
+  reason                String?
+  revokedAt             DateTime?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  delegator             Membership @relation("WorkflowDelegator", fields: [organizationId, delegatorMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  delegate              Membership @relation("WorkflowDelegate", fields: [organizationId, delegateMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, delegatorMembershipId, startsAt, endsAt, id])
+  @@index([organizationId, delegateMembershipId, startsAt, endsAt, id])
+}
+
+model Notification {
+  id                    String              @id @default(uuid())
+  organizationId        String
+  recipientMembershipId String
+  channel               NotificationChannel @default(IN_APP)
+  status                NotificationStatus  @default(UNREAD)
+  type                  String
+  title                 String
+  body                  String
+  resourceType          String?
+  resourceId            String?
+  metadata              Json?
+  readAt                DateTime?
+  dismissedAt           DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recipient             Membership          @relation(fields: [organizationId, recipientMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, recipientMembershipId, status, createdAt, id])
 }
 
 model OffboardingCase {

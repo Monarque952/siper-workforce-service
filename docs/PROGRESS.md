@@ -24,7 +24,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, PostgreSQL worker smoke checks, Docker image/Compose validation, runtime audit, tag artifact workflow |
 
-The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance, training, expenses, workforce planning, the jurisdiction-neutral payroll foundation and the Phase 6 integration/compliance control plane are delivered incrementally; jurisdictional payroll calculation, external workers/providers, workflow automation and production runbooks remain to be built or gated by business decisions.
+The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance, training, expenses, workforce planning, workflow/notification core, the jurisdiction-neutral payroll foundation and the Phase 6 integration/compliance control plane are delivered incrementally; jurisdictional payroll calculation, executable bulk processing, external notification/providers and production runbooks remain to be built or gated by business decisions.
 
 ## Delivered in PR #1
 
@@ -51,7 +51,7 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 ## Next increments
 
 1. Select and validate the payroll jurisdiction, provider and ruleset, then implement synthetic compliance calculations.
-2. Implement executable workflow/notification services and a validated bulk import/export worker; the Phase 6 metadata foundations and signed webhook worker are already delivered.
+2. Implement the validated bulk import/export worker; workflow/notification metadata and in-app execution plus the Phase 6 signed webhook worker are already delivered.
 3. Qualify the live Monarque Auth contract, choose the production object-storage/antivirus and notification providers, and complete the RDC payroll ruleset.
 4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6, then exercise VPS backup/restore and incident runbooks.
 
