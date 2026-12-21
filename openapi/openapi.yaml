@@ -1558,6 +1558,42 @@ paths:
   /api/v1/bulk-jobs/{id}/errors:
     get: { operationId: listBulkJobErrors, summary: List row-level bulk job errors, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Bulk error page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '404': { $ref: '#/components/responses/NotFound' }, default: { $ref: '#/components/responses/Error' } } }
     post: { operationId: createBulkJobError, summary: Record a validated bulk job error, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created bulk job error, content: { application/json: { schema: { $ref: '#/components/schemas/Created' } } } }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/bulk-jobs/{id}/input:
+    put:
+      operationId: uploadBulkJobInput
+      summary: Upload a CSV input object
+      description: Uploads an encrypted CSV input for a supported employees import job. The request is limited to 50 MB.
+      parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }]
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: Updated bulk job, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/bulk-jobs/{id}/preview:
+    post: { operationId: previewBulkJob, summary: Preview and validate bulk CSV input, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }], responses: { '200': { description: Previewed bulk job, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingResource' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/InvalidReference' }, default: { $ref: '#/components/responses/Error' } } }
+  /api/v1/bulk-jobs/{id}/output:
+    get:
+      operationId: downloadBulkJobOutput
+      summary: Download generated CSV output
+      parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/PathId' }]
+      responses:
+        '200':
+          description: Generated CSV
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/webhook-subscriptions:
     get: { operationId: listWebhookSubscriptions, summary: List webhook subscriptions, parameters: [{ $ref: '#/components/parameters/TenantId' }], responses: { '200': { description: Webhook subscription page, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingPage' } } } }, '403': { $ref: '#/components/responses/Forbidden' }, default: { $ref: '#/components/responses/Error' } } }
     post: { operationId: createWebhookSubscription, summary: Create signed webhook subscription metadata, parameters: [{ $ref: '#/components/parameters/TenantId' }, { $ref: '#/components/parameters/IdempotencyKey' }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecruitingInput' } } } }, responses: { '201': { description: Created subscription, content: { application/json: { schema: { $ref: '#/components/schemas/Created' } } } }, '409': { $ref: '#/components/responses/Conflict' }, default: { $ref: '#/components/responses/Error' } } }

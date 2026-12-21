@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
+import { rm } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
+import { getObject, putObject } from "../src/object-storage.js";
 
 const db = new PrismaClient();
+const objectRoot = `.siper-worker-smoke-${process.pid}`;
+process.env.SIPER_OBJECT_ROOT = objectRoot;
+process.env.SIPER_OBJECT_ENCRYPTION_KEY = "22".repeat(32);
 const secretReference = `worker-smoke-${randomUUID()}`;
 const secret = "worker-smoke-secret";
 const secretEnvName = `SIPER_WEBHOOK_SECRET_${createHash("sha256").update(secretReference).digest("hex").slice(0, 24).toUpperCase()}`;
@@ -16,6 +21,10 @@ const organizationId = randomUUID();
 const subscriptionId = randomUUID();
 const failingSubscriptionId = randomUUID();
 const eventId = randomUUID();
+const establishmentId = randomUUID();
+const importJobId = randomUUID();
+const exportJobId = randomUUID();
+const workerEmployeeNumber = `WORKER-BULK-${Date.now()}`;
 
 try {
   server = createServer((request, response) => {
@@ -33,6 +42,7 @@ try {
   assert(address && typeof address !== "string");
 
   await db.organization.create({ data: { id: organizationId, name: "Worker smoke organization" } });
+  await db.establishment.create({ data: { id: establishmentId, organizationId, name: "Worker smoke site" } });
   await db.webhookSubscription.create({ data: {
     id: subscriptionId,
     organizationId,
@@ -56,10 +66,13 @@ try {
     aggregateId: payload.employeeId,
     payload
   } });
+  await putObject(`bulk/${organizationId}/${importJobId}/input.csv`, Buffer.from(`employeeNumber,firstName,lastName,establishmentId\n${workerEmployeeNumber},Worker,Bulk,${establishmentId}\n`));
+  await db.bulkJob.create({ data: { id: importJobId, organizationId, kind: "IMPORT", resourceType: "employees", status: "QUEUED", inputObjectKey: `bulk/${organizationId}/${importJobId}/input.csv`, rowCount: 1, requestedByMembershipId: randomUUID() } });
+  await db.bulkJob.create({ data: { id: exportJobId, organizationId, kind: "EXPORT", resourceType: "employees", status: "QUEUED", requestedByMembershipId: randomUUID() } });
 
   const worker = await import("../src/worker.js");
   const result = await worker.runWorkerOnce();
-  assert.deepEqual(result, { outbox: 1, webhooks: 2 });
+  assert.deepEqual(result, { outbox: 1, webhooks: 2, bulk: 2 });
   assert.equal(bodies.length, 2);
   assert.deepEqual(JSON.parse(bodies[0]!), payload);
   assert(receivedSignatures.some((signature, index) => signature === `sha256=${createHmac("sha256", secret).update(bodies[index]!).digest("hex")}`));
@@ -73,12 +86,25 @@ try {
   assert.equal(failedDelivery.status, "FAILED");
   assert.equal(failedDelivery.attempts, 1);
   assert.equal(failedDelivery.lockedAt, null);
-  console.log("worker smoke: outbox claim, fan-out, signature, retry state and delivery leases passed");
+  const importedJob = await db.bulkJob.findUniqueOrThrow({ where: { id: importJobId } });
+  assert.equal(importedJob.status, "SUCCEEDED");
+  assert.equal(importedJob.processedCount, 1);
+  assert(await db.employee.findFirst({ where: { organizationId, employeeNumber: workerEmployeeNumber } }));
+  const exportedJob = await db.bulkJob.findUniqueOrThrow({ where: { id: exportJobId } });
+  assert.equal(exportedJob.status, "SUCCEEDED");
+  assert(exportedJob.outputObjectKey);
+  assert((await getObject(exportedJob.outputObjectKey)).toString().includes(workerEmployeeNumber));
+  console.log("worker smoke: outbox, webhook delivery and executable CSV import/export passed");
 } finally {
+  await db.bulkJobError.deleteMany({ where: { organizationId } });
+  await db.bulkJob.deleteMany({ where: { organizationId } });
+  await db.employee.deleteMany({ where: { organizationId } });
+  await db.establishment.deleteMany({ where: { organizationId } });
   await db.webhookDelivery.deleteMany({ where: { organizationId } });
   await db.outboxEvent.deleteMany({ where: { organizationId } });
   await db.webhookSubscription.deleteMany({ where: { organizationId } });
   await db.organization.deleteMany({ where: { id: organizationId } });
   if (server) await new Promise<void>(resolve => server!.close(() => resolve()));
   await db.$disconnect();
+  await rm(objectRoot, { recursive: true, force: true });
 }
