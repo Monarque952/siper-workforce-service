@@ -4,6 +4,8 @@ The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints.
 
 Payroll endpoints are intentionally jurisdiction-gated. The configuration, compensation, period, input, result, correction and payslip metadata endpoints are available, but calculation remains explicitly blocked until an approved jurisdiction/provider ruleset is configured; SIPER does not invent tax or social-contribution rules.
 
+Phase 6 control-plane endpoints cover bulk jobs, webhook subscriptions/deliveries, retention policies, legal holds and compliance requests. They persist validated state and audit metadata; external workers, object storage and provider connectors remain deployment decisions and are not faked by the API.
+
 ## Business operations
 
 Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.

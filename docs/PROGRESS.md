@@ -24,7 +24,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Reports | 5% | 100% | 5% | Scoped workforce summary without sensitive dependent details |
 | CI/CD and delivery controls | 5% | 100% | 5% | GitHub CI, smoke checks, runtime audit, tag artifact workflow |
 
-The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance, training, expenses, workforce planning and the jurisdiction-neutral payroll foundation are delivered incrementally; jurisdictional payroll calculation, provider adapters, workflow automation, bulk integrations and webhooks remain to be built or gated by business decisions.
+The table above tracks the original SIPER API baseline. The expanded SIRH roadmap is tracked separately: recruiting, onboarding, documents, offboarding, time/leave, performance, training, expenses, workforce planning, the jurisdiction-neutral payroll foundation and the Phase 6 integration/compliance control plane are delivered incrementally; jurisdictional payroll calculation, external workers/providers, workflow automation and production runbooks remain to be built or gated by business decisions.
 
 ## Delivered in PR #1
 

@@ -60,6 +60,13 @@ model Organization {
   payrollCorrections            PayrollCorrection[]
   payslipMetadata               PayslipMetadata[]
   payrollTransfers              PayrollTransfer[]
+  bulkJobs                      BulkJob[]
+  bulkJobErrors                 BulkJobError[]
+  webhookSubscriptions          WebhookSubscription[]
+  webhookDeliveries             WebhookDelivery[]
+  retentionPolicies             RetentionPolicy[]
+  legalHolds                    LegalHold[]
+  complianceRequests            ComplianceRequest[]
 }
 
 model Establishment {
@@ -333,6 +340,59 @@ enum PayrollTransferStatus {
   SENT
   ACKNOWLEDGED
   FAILED
+}
+
+enum BulkJobKind {
+  IMPORT
+  EXPORT
+}
+
+enum BulkJobStatus {
+  DRAFT
+  PREVIEWED
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum WebhookSubscriptionStatus {
+  ACTIVE
+  PAUSED
+  REVOKED
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  EXHAUSTED
+}
+
+enum ComplianceRequestKind {
+  ACCESS
+  EXPORT
+  ANONYMIZE
+  DELETE
+}
+
+enum ComplianceRequestStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum LegalHoldStatus {
+  ACTIVE
+  RELEASED
+}
+
+enum RetentionPolicyStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
 }
 
 model HolidayCalendar {
@@ -956,6 +1016,144 @@ model PayrollTransfer {
   @@index([organizationId, periodId, direction, status, id])
 }
 
+model BulkJob {
+  id                   String        @id @default(uuid())
+  organizationId       String
+  kind                 BulkJobKind
+  resourceType         String
+  status               BulkJobStatus @default(DRAFT)
+  inputObjectKey       String?
+  outputObjectKey      String?
+  rollbackReference    String?
+  rowCount             Int           @default(0)
+  processedCount       Int           @default(0)
+  errorCount           Int           @default(0)
+  errorSummary         Json?
+  requestedByMembershipId String
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  organization         Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  errors               BulkJobError[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, kind, status, createdAt, id])
+}
+
+model BulkJobError {
+  id             String       @id @default(uuid())
+  organizationId String
+  jobId          String
+  rowNumber      Int
+  field          String?
+  code           String
+  message        String
+  rawValue       String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  job            BulkJob      @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, jobId, rowNumber, field, code])
+  @@index([organizationId, jobId, rowNumber, id])
+}
+
+model WebhookSubscription {
+  id                 String                    @id @default(uuid())
+  organizationId     String
+  endpointUrl        String
+  eventTypes         String[]
+  signingKeyReference String
+  status             WebhookSubscriptionStatus @default(ACTIVE)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  organization       Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deliveries         WebhookDelivery[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, endpointUrl])
+  @@index([organizationId, status, id])
+}
+
+model WebhookDelivery {
+  id             String                @id @default(uuid())
+  organizationId String
+  subscriptionId String
+  eventId        String
+  eventType      String
+  payloadSha256  String
+  signature      String?
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  nextAttemptAt  DateTime              @default(now())
+  lastError      String?
+  deliveredAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscription   WebhookSubscription   @relation(fields: [organizationId, subscriptionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, subscriptionId, eventId])
+  @@index([organizationId, status, nextAttemptAt, id])
+}
+
+model RetentionPolicy {
+  id             String                @id @default(uuid())
+  organizationId String
+  resourceType   String
+  retentionDays  Int?
+  legalBasis     String
+  status         RetentionPolicyStatus @default(DRAFT)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, resourceType])
+  @@index([organizationId, status, resourceType])
+}
+
+model LegalHold {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  reason         String
+  scope          Json
+  status         LegalHoldStatus @default(ACTIVE)
+  startsAt       DateTime       @default(now())
+  releasedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@index([organizationId, status, startsAt, id])
+}
+
+model ComplianceRequest {
+  id             String                 @id @default(uuid())
+  organizationId String
+  employeeId     String?
+  subjectReference String
+  kind           ComplianceRequestKind
+  status         ComplianceRequestStatus @default(OPEN)
+  reason         String?
+  completionReference String?
+  requestedAt    DateTime               @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee       Employee?              @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, kind, status, requestedAt, id])
+  @@index([organizationId, employeeId, requestedAt, id])
+}
+
 model ExternalIdentity {
   id          String        @id @default(uuid())
   issuer      String
@@ -1319,6 +1517,7 @@ model Employee {
   compensationRecords    CompensationRecord[]
   payrollInputs          PayrollInput[]
   payrollResults         PayrollResult[]
+  complianceRequests     ComplianceRequest[]
   membership             Membership?
   organization           Organization             @relation(fields: [organizationId], references: [id])
   establishment          Establishment?           @relation(fields: [organizationId, establishmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
