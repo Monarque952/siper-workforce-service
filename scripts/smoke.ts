@@ -269,6 +269,54 @@ try {
   });
   assert.equal(onboardingCompleted.status, 200);
 
+  const workflowMembershipList = await fetch(`${demo.url}/api/v1/memberships`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(workflowMembershipList.status, 200);
+  const workflowMemberships = await workflowMembershipList.json() as { items: Array<{ id: string; subject: string }> };
+  const operatorMembership = workflowMemberships.items.find(item => item.subject === "operator")!;
+  const readerMembership = workflowMemberships.items.find(item => item.subject === "reader")!;
+  const workflowDefinitionCreated = await fetch(`${demo.url}/api/v1/workflows/definitions`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `workflow-definition-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ key: `leave-approval-${startedAt}`, name: "Leave approval", resourceType: "leave-request", steps: [{ key: "manager", label: "Manager approval" }] })
+  });
+  assert.equal(workflowDefinitionCreated.status, 201);
+  const workflowDefinition = await workflowDefinitionCreated.json() as { id: string };
+  const workflowDefinitionActivated = await fetch(`${demo.url}/api/v1/workflows/definitions/${workflowDefinition.id}`, {
+    method: "PATCH", headers: { ...headers(demo.operator, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "ACTIVE" })
+  });
+  assert.equal(workflowDefinitionActivated.status, 200);
+  const delegationCreated = await fetch(`${demo.url}/api/v1/workflows/delegations`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `workflow-delegation-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ delegateMembershipId: readerMembership.id, startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 3_600_000).toISOString(), reason: "Synthetic coverage" })
+  });
+  assert.equal(delegationCreated.status, 201);
+  const workflowInstanceCreated = await fetch(`${demo.url}/api/v1/workflows/instances`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `workflow-instance-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ definitionId: workflowDefinition.id, resourceId: visibleBody.items[0]!.id, subjectReference: "employee:synthetic" })
+  });
+  assert.equal(workflowInstanceCreated.status, 201);
+  const workflowInstance = await workflowInstanceCreated.json() as { id: string };
+  const workflowTaskCreated = await fetch(`${demo.url}/api/v1/workflows/instances/${workflowInstance.id}/tasks`, {
+    method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `workflow-task-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ stepKey: "manager", assigneeMembershipId: operatorMembership.id })
+  });
+  assert.equal(workflowTaskCreated.status, 201);
+  const workflowTask = await workflowTaskCreated.json() as { id: string };
+  const readerNotifications = await fetch(`${demo.url}/api/v1/notifications`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(readerNotifications.status, 200);
+  const notificationBody = await readerNotifications.json() as { items: Array<{ id: string; resourceId: string }> };
+  const workflowNotification = notificationBody.items.find(item => item.resourceId === workflowInstance.id)!;
+  assert.ok(workflowNotification);
+  const notificationRead = await fetch(`${demo.url}/api/v1/notifications/${workflowNotification.id}`, {
+    method: "PATCH", headers: { ...headers(demo.reader, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "READ" })
+  });
+  assert.equal(notificationRead.status, 200);
+  const readerTask = await fetch(`${demo.url}/api/v1/workflows/instances/${workflowInstance.id}/tasks/${workflowTask.id}`, { headers: headers(demo.reader, demo.organizationId) });
+  assert.equal(readerTask.status, 200);
+  assert.equal((await readerTask.json() as { assigneeMembershipId: string }).assigneeMembershipId, readerMembership.id);
+  const workflowTaskApproved = await fetch(`${demo.url}/api/v1/workflows/instances/${workflowInstance.id}/tasks/${workflowTask.id}`, {
+    method: "PATCH", headers: { ...headers(demo.reader, demo.organizationId), "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED", comment: "Synthetic approval" })
+  });
+  assert.equal(workflowTaskApproved.status, 200);
+  const workflowInstanceDetail = await fetch(`${demo.url}/api/v1/workflows/instances/${workflowInstance.id}`, { headers: headers(demo.operator, demo.organizationId) });
+  assert.equal(workflowInstanceDetail.status, 200);
+  assert.equal((await workflowInstanceDetail.json() as { status: string }).status, "APPROVED");
+
   const documentPayload = { employeeId: visibleBody.items[0]!.id, type: "IDENTITY", name: "Synthetic identity document", storageKey: `tenants/${demo.organizationId}/employees/${visibleBody.items[0]!.id}/identity.pdf`, contentType: "application/pdf", sizeBytes: 2048, checksum: "a".repeat(64), expiresAt: "2027-04-01" };
   const documentCreated = await fetch(`${demo.url}/api/v1/documents`, {
     method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `document-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify(documentPayload)
