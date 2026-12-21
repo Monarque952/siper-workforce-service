@@ -30,7 +30,7 @@ Deliverables:
 - transactional outbox events with retry state and delivery ownership;
 - workflow primitives: definition, instance, task, assignment, due date, approval and terminal state;
 - notification abstraction with in-app, email and webhook channels behind providers;
-- document metadata and secure object-storage abstraction; binary content is not stored in normal API rows;
+- document metadata and secure object-storage abstraction; binary content is encrypted outside normal API rows and served only through scoped, checksum-verified endpoints;
 - asynchronous job records for imports, exports, notifications and long-running operations;
 - shared permission catalogue and module-level authorization checks;
 - common lifecycle, idempotency, pagination, optimistic-concurrency and date/time conventions;
@@ -169,7 +169,7 @@ The following decisions are intentionally not guessed in code:
 
 1. countries and legal jurisdictions for payroll and HR retention;
 2. build-versus-provider decision for payroll and electronic signature;
-3. object-storage provider and malware-scanning policy;
+3. S3-compatible object-storage provider and malware-scanning policy (the encrypted filesystem adapter is delivered for the current pilot topology);
 4. supported notification channels and email provider;
 5. organization timezone, workweek and holiday-calendar model;
 6. retention, legal-hold and anonymization requirements;

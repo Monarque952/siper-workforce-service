@@ -36,6 +36,9 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-siper}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-siper}
+      SIPER_OBJECT_ROOT: /var/lib/siper/objects
+    volumes:
+      - siper-objects:/var/lib/siper/objects
     ports:
       - "${SIPER_HTTP_PORT:-3000}:3000"
     command: ["node", "dist/server.js"]
@@ -56,6 +59,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-siper}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-siper}
       SIPER_WORKER_AUTOSTART: "1"
+      SIPER_OBJECT_ROOT: /var/lib/siper/objects
+    volumes:
+      - siper-objects:/var/lib/siper/objects
     command: ["node", "dist/worker-entry.js"]
     depends_on:
       postgres:
@@ -64,6 +70,7 @@ services:
 
 volumes:
   siper-postgres:
+  siper-objects:
 
 networks:
   siper-private:
