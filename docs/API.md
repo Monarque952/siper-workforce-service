@@ -4,7 +4,7 @@ The [OpenAPI description](../openapi/openapi.yaml) covers the current endpoints.
 
 Payroll endpoints are intentionally jurisdiction-gated. The configuration, compensation, period, input, result, correction and payslip metadata endpoints are available, but calculation remains explicitly blocked until an approved jurisdiction/provider ruleset is configured; SIPER does not invent tax or social-contribution rules.
 
-Phase 6 control-plane endpoints cover bulk jobs, webhook subscriptions/deliveries, retention policies, legal holds and compliance requests. They persist validated state and audit metadata; external workers, object storage and provider connectors remain deployment decisions and are not faked by the API.
+Phase 6 control-plane endpoints cover bulk jobs, webhook subscriptions/deliveries, retention policies, legal holds and compliance requests. They persist validated state and audit metadata; the encrypted filesystem object adapter is delivered, while external workers, S3/antivirus and provider connectors remain deployment decisions and are not faked by the API.
 
 For the RDC deployment, payroll settlement endpoints record bank/company payment operations and agent-level references only; they never initiate a transfer. See [Phase 6 decisions](PHASE6-DECISIONS.md).
 
