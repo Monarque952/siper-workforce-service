@@ -4,6 +4,7 @@
 
 - one SIPER API instance;
 - one PostgreSQL database;
+- one API process and one separate outbox/webhook worker process;
 - stateless HTTP requests;
 - Docker Compose for local development;
 - migrations managed separately from application startup.
@@ -16,7 +17,7 @@ This is enough for the academic prototype and keeps operations understandable.
 2. Add horizontal API replicas behind a reverse proxy.
 3. Add a managed PostgreSQL deployment with backups and connection pooling.
 4. Move report generation to asynchronous jobs when reports become expensive.
-5. Add an event publication boundary for `employee.created`, `employee.updated`, `leave.approved` and similar domain events.
+5. Scale the PostgreSQL-leased worker horizontally when webhook volume requires it; row leases and stale-lock recovery prevent duplicate claims.
 6. Add an optional read model for dashboards without changing the transactional model.
 
 ## Stable boundaries
