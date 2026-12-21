@@ -51,8 +51,8 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 ## Next increments
 
 1. Select and validate the payroll jurisdiction, provider and ruleset, then implement synthetic compliance calculations.
-2. Add workflow/notification, bulk import/export and webhook foundations.
-3. Qualify the live Monarque Auth contract and operational readiness in parallel.
-4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6.
+2. Implement executable workflow/notification services and a validated bulk import/export worker; the Phase 6 metadata foundations and signed webhook worker are already delivered.
+3. Qualify the live Monarque Auth contract, choose the production object-storage/antivirus and notification providers, and complete the RDC payroll ruleset.
+4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6, then exercise VPS backup/restore and incident runbooks.
 
-The delivered result is merged to `main` and validated in GitHub Actions. A reproducible VPS image and Compose topology are now documented; live deployment, provider connectors, object storage, secrets, backups, observability and incident procedures remain operational gates.
+The delivered result is merged to `main` and validated in GitHub Actions. A reproducible VPS image and Compose topology plus an encrypted filesystem object adapter are delivered; live deployment, provider connectors (S3/antivirus, notifications, e-signature and payroll), secrets, backups, observability and incident procedures remain operational gates.
