@@ -30,7 +30,7 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 
 - organization-scoped Prisma schema and initial migration;
 - external identities separated from optional employee association;
-- human and service token profiles with `siper-api` audience checks;
+- local human and service account profiles with opaque SIPER sessions;
 - local membership, permission and establishment authorization;
 - bounded directory pagination and idempotent writes;
 - synthetic PGlite demo with operator, reader and service fixtures;
