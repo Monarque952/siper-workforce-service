@@ -1,6 +1,6 @@
 # SIPER progress
 
-The percentages below use a fixed product weighting. They describe implementation progress, not production readiness. Real Monarque Auth use, real HR data and production deployment remain separate gates. The original workforce baseline remains separate from the expanded SIRH roadmap in [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
+The percentages below use a fixed product weighting. They describe implementation progress, not production readiness. Real HR data and production deployment remain separate gates. The original workforce baseline remains separate from the expanded SIRH roadmap in [HR-SUITE-ROADMAP.md](HR-SUITE-ROADMAP.md).
 
 ## Current state
 
@@ -13,7 +13,7 @@ The percentages below use a fixed product weighting. They describe implementatio
 | Area | Weight | Completion | Contribution | Evidence |
 |---|---:|---:|---:|---|
 | Service foundation and error handling | 10% | 100% | 10% | Fastify server, public health, correlation IDs, public errors |
-| Auth adapter boundary | 15% | 100% | 15% | JWT verifier, issuer/audience/client checks, local principal mapping; live Auth qualification remains an operational gate |
+| Local authentication boundary | 15% | 100% | 15% | Local accounts, scrypt password hashes, opaque sessions, revocation and local principal mapping |
 | Organizations and catalogs | 10% | 100% | 10% | Selected organization read/rename plus establishment, department and position lifecycle |
 | Employee directory | 15% | 100% | 15% | Create, list, detail, scoped updates, profile fields, status lifecycle and idempotency |
 | Membership administration | 10% | 100% | 10% | Create, list, scope, update and revoke local organization memberships |
@@ -52,7 +52,7 @@ The table above tracks the original SIPER API baseline. The expanded SIRH roadma
 
 1. Select and validate the payroll jurisdiction, provider and ruleset, then implement synthetic compliance calculations.
 2. Add validated bulk adapters for the remaining resource types; employee, contract and attendance CSV processing, workflow/notification in-app execution and the Phase 6 signed webhook worker are delivered.
-3. Qualify the live Monarque Auth contract, choose the production object-storage/antivirus and notification providers, and complete the RDC payroll ruleset.
-4. Run the trusted first-administrator bootstrap and disposable SIPER/Auth E2E journey after G6, then exercise VPS backup/restore and incident runbooks.
+3. Complete production account/session operations, choose the production object-storage/antivirus and notification providers, and complete the RDC payroll ruleset.
+4. Run the trusted first-administrator bootstrap and disposable local-authentication E2E journey, then exercise VPS backup/restore and incident runbooks.
 
 The delivered result is merged to `main` and validated in GitHub Actions. A reproducible VPS image and Compose topology plus an encrypted filesystem object adapter are delivered; live deployment, provider connectors (S3/antivirus, notifications, e-signature and payroll), secrets, backups, observability and incident procedures remain operational gates.

@@ -4,7 +4,7 @@ The production shape is deliberately split into three processes: PostgreSQL, the
 
 ## First deployment
 
-1. Copy `.env.example` to `.env` on the VPS and set a strong `POSTGRES_PASSWORD`, `SIPER_ISSUER`, `SIPER_JWKS_URL`, allowed clients, `SIPER_OBJECT_ENCRYPTION_KEY` (64 hexadecimal characters) and runtime webhook secrets. Do not commit `.env`.
+1. Copy `.env.example` to `.env` on the VPS and set a strong `POSTGRES_PASSWORD`, `SIPER_OBJECT_ENCRYPTION_KEY` (64 hexadecimal characters) and runtime webhook secrets. Do not commit `.env`.
 2. Put the repository on the VPS and build the image:
 
    ```bash
@@ -43,4 +43,4 @@ Do not run migrations automatically from API startup. This keeps rollback and in
 - Back up the `siper-objects` volume together with PostgreSQL. The object volume contains AES-256-GCM envelopes; losing the encryption key makes those documents unrecoverable.
 - The built-in filesystem adapter is suitable for the current pilot topology. A production S3-compatible adapter and antivirus/quarantine scan must be qualified before accepting untrusted uploads at scale.
 - Configure TLS, firewall rules, log retention and alerting outside the application container.
-- A production launch still requires live Monarque Auth qualification and a disposable end-to-end Auth → SIPER journey.
+- A production launch still requires a disposable end-to-end local login → SIPER journey and operational verification of account/session revocation.

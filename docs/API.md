@@ -14,7 +14,7 @@ For the RDC deployment, payroll settlement endpoints record bank/company payment
 
 ## Business operations
 
-Send an OAuth bearer access token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active local identity, membership, permission and establishment scope before reading or writing data.
+Send the local SIPER bearer session token and an `X-Tenant-Id` organization UUID on every business request. SIPER looks up the active account, membership, permission and establishment scope before reading or writing data.
 
 All routes are protected by a process-local rate limit of 120 requests per client IP per minute and return `429 rate_limited` when exceeded. A production multi-instance deployment must replace the default in-memory limiter store with a shared store at the edge or in the service cluster.
 
@@ -114,7 +114,7 @@ All routes are protected by a process-local rate limit of 120 requests per clien
 - Employee operations require `hr:employees:read` or `hr:employees:write` respectively. New employees require an establishment within the caller's scope. Department and position are optional and must belong to the same organization. Only members with organization-wide access can see unassigned records.
 - Directory results contain ID, employee number, first and last names, employment status and assignment IDs. Membership links, contacts, birth dates, contracts and dependents are excluded.
 - Individual employee detail returns the explicitly selected contact and birth-date fields; list responses remain directory-safe.
-- Membership administration requires `hr:admin` and organization-wide establishment access. It manages the SIPER-owned organization grant using the exact issuer and subject pair. A membership can belong to an operator without an employee record. Setting `active=false` revokes SIPER access while retaining the global identity and employee record.
+- Membership administration requires `hr:admin` and organization-wide establishment access. It manages the SIPER-owned organization grant using an existing local account email. A membership can belong to an operator without an employee record. Setting `active=false` revokes SIPER access while retaining the local account and employee record.
 - Contract reads require `hr:contracts:read`. Creation and updates require `hr:contracts:write` and access to the employee's establishment. Dates use `YYYY-MM-DD`, the end date cannot precede the start date, and directory fields are included without exposing contact or dependent data. Contract creation is idempotent.
 - Bulk CSV jobs currently support `employees`, `contracts` and `attendance`. Employee imports use establishment and optional catalog IDs; contract imports use `employeeNumber,type,startDate,endDate`; attendance imports use `employeeNumber,date,status,note` with optional `checkIn` and `checkOut`. All adapters resolve only active employees in the tenant, validate row-level references and date/time rules, and record every created row for compensating rollback. Contract exports use stable contract headers; attendance exports exclude logically deleted rows. Rollback terminates unchanged imported contracts, archives unchanged imported employees and logically deletes unchanged imported attendance records; no imported legal record is hard-deleted.
 - An employee cannot have overlapping non-terminated contracts. A conflicting create or update returns `409 contract_overlap`; terminated historical contracts do not block a later contract.
@@ -177,6 +177,6 @@ $created = Invoke-RestMethod -Method Post -Uri $url -Headers $headers -ContentTy
 Invoke-RestMethod -Uri "$url/$($created.id)" -Headers $headers
 ```
 
-The `operator` has read and write access across both sites. The `reader` and `service` profiles have read access only to Nord. All three lack membership in the second organization. Use the profile tokens from the session file as needed. Tokens expire after five minutes and the file refreshes every four minutes. Reload the file and headers when a token expires. The session is valid only for the current demo process.
+The `operator` has read and write access across both sites. The `reader` and `service` profiles have read access only to Nord. All three lack membership in the second organization. Use the profile tokens from the session file as needed. Local demo sessions expire after twelve hours and the file is valid only for the current demo process.
 
-The in-memory demo uses a single database connection. Persistent PostgreSQL concurrency, live Monarque Auth integration, account provisioning and business workflows for contracts, attendance, leave, dependents and reports remain separate delivery steps.
+The in-memory demo uses a single database connection. Persistent PostgreSQL concurrency, account provisioning and business workflows for contracts, attendance, leave, dependents and reports remain separate delivery steps.

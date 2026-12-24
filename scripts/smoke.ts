@@ -18,7 +18,6 @@ function stop() {
 
 type DemoSession = {
   url: string;
-  issuer: string;
   operator: string;
   reader: string;
   organizationId: string;
@@ -27,6 +26,7 @@ type DemoSession = {
   south: string;
   departmentId: string;
   positionId: string;
+  memberEmail: string;
 };
 
 async function sessionFile(): Promise<DemoSession> {
@@ -833,7 +833,7 @@ try {
   assert.equal(crossOrganization.status, 403);
 
   const membershipPayload = {
-    issuer: demo.issuer, subject: `ci-member-${startedAt}`, kind: "HUMAN", active: false,
+    email: demo.memberEmail, kind: "HUMAN", active: false,
     allEstablishments: false, establishmentIds: [demo.north], permissions: ["hr:employees:read"]
   };
   const membershipKey = `membership-${startedAt}`;
@@ -853,11 +853,11 @@ try {
 
   const membershipList = await fetch(`${demo.url}/api/v1/memberships`, { headers: headers(demo.operator, demo.organizationId) });
   assert.equal(membershipList.status, 200);
-  const membershipItems = await membershipList.json() as { items: Array<{ id: string; active: boolean; subject: string; establishmentIds: string[] }> };
+  const membershipItems = await membershipList.json() as { items: Array<{ id: string; active: boolean; email: string; establishmentIds: string[] }> };
   const createdMembership = membershipItems.items.find(item => item.id === membership.id);
   assert.ok(createdMembership);
   assert.equal(createdMembership.active, false);
-  assert.equal(createdMembership.subject, membershipPayload.subject);
+  assert.equal(createdMembership.email, membershipPayload.email);
   assert.deepEqual(createdMembership.establishmentIds, [demo.north]);
 
   const activated = await fetch(`${demo.url}/api/v1/memberships/${membership.id}`, {

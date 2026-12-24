@@ -12,6 +12,7 @@
     "worker:smoke": "tsx scripts/worker-smoke.ts",
     "ci:smoke": "tsx scripts/smoke.ts",
     "test:auth-contract": "tsx scripts/auth-contract.ts",
+    "test:local-auth-api": "tsx scripts/local-auth-smoke.ts",
     "db:provision": "npm run build && node dist/provision.js",
     "api:lint": "redocly lint openapi/openapi.yaml",
     "db:generate": "prisma generate",
@@ -24,7 +25,6 @@
     "@fastify/rate-limit": "^11.3.0",
     "@prisma/client": "6.19.3",
     "fastify": "^5.12.10",
-    "jose": "6.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

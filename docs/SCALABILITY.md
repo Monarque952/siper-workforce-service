@@ -24,7 +24,7 @@ This is enough for the academic prototype and keeps operations understandable.
 
 - domain modules do not import HTTP framework code;
 - repositories hide persistence details;
-- external identity mappings hide upstream providers;
+- local account mappings keep authentication inside SIPER;
 - API DTOs are versioned separately from database models;
 - sensitive data is selected explicitly, never serialized by default;
 - events are additive and backward-compatible.

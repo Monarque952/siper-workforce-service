@@ -1,6 +1,6 @@
 # SIPER SIRH expansion roadmap
 
-This roadmap expands the completed SIPER workforce core into a modular HR information system. It is the delivery reference for the product owner, the SIPER implementation and the Monarque Auth integration. The phases are deliberately ordered by business dependency rather than by the number of screens or endpoints.
+This roadmap expands the completed SIPER workforce core into a modular HR information system. It is the delivery reference for the product owner and the SIPER implementation. The phases are deliberately ordered by business dependency rather than by the number of screens or endpoints.
 
 ## Baseline and scope
 
@@ -175,9 +175,9 @@ The following decisions are intentionally not guessed in code:
 6. retention, legal-hold and anonymization requirements;
 7. accounting and calendar systems to integrate.
 
-## Monarque Auth parallel track
+## Authentication track
 
-All Phase 0 and the domain modules can use the existing SIPER auth adapter and synthetic principals. New module permissions remain SIPER-owned and are checked against local memberships. Real Monarque Auth qualification is a separate integration gate described in `AUTH-INTEGRATION-READINESS.md`; no business module should read Auth's database or wait for Auth implementation to begin.
+All phases use SIPER's local account/session adapter. New module permissions remain SIPER-owned and are checked against local memberships. Authentication is a platform capability, not a dependency of any business module.
 
 ## Progress reporting
 

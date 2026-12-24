@@ -26,7 +26,7 @@ The planned SIRH expansion is documented phase by phase in [HR-SUITE-ROADMAP.md]
 - Expenses and planning: missions, reimbursements, headcount, budgets and succession.
 - Integrations and compliance: imports, exports, webhooks, retention and reporting.
 
-These contexts share the tenant boundary, local authorization, transaction and delivery controls. They do not access Monarque Auth's database.
+These contexts share the tenant boundary, local authorization, transaction and delivery controls. Authentication data is owned by SIPER and is not shared with another service.
 
 ## Integration principles
 

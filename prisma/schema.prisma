@@ -1288,9 +1288,37 @@ model ExternalIdentity {
   subject     String
   kind        PrincipalKind
   active      Boolean       @default(true)
+  accountId   String?       @unique
+  account     LocalAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
   memberships Membership[]
 
   @@unique([issuer, subject])
+}
+
+model LocalAccount {
+  id           String          @id @default(uuid())
+  email        String          @unique
+  displayName  String
+  passwordHash String
+  kind         PrincipalKind   @default(HUMAN)
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  identity     ExternalIdentity?
+  sessions     AuthSession[]
+}
+
+model AuthSession {
+  id          String       @id @default(uuid())
+  accountId   String
+  tokenHash   String       @unique
+  expiresAt   DateTime
+  createdAt   DateTime     @default(now())
+  lastUsedAt  DateTime?
+  account     LocalAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, expiresAt])
+  @@index([expiresAt])
 }
 
 model Membership {

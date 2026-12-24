@@ -43,12 +43,11 @@ export const page = z.object({
 export const employeePage = page.extend({ establishmentId: id.optional() });
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
 const permission = z.string().trim().min(1).max(100).regex(/^[a-z][a-z0-9:._-]*$/);
-const issuer = z.string().url().max(500);
-const subject = z.string().trim().min(1).max(500);
+const accountEmail = z.string().trim().email().max(320);
 const principalKind = z.enum(["HUMAN", "SERVICE"]);
 const establishmentIds = z.array(id).max(100);
 export const membershipInput = z.object({
-  issuer, subject, kind: principalKind, employeeId: id.optional(), active: z.boolean().default(false),
+  email: accountEmail, kind: principalKind, employeeId: id.optional(), active: z.boolean().default(false),
   allEstablishments: z.boolean().default(false), establishmentIds: establishmentIds.default([]),
   permissions: z.array(permission).max(100).default([])
 }).strict().superRefine((value, context) => {
@@ -377,13 +376,13 @@ export function createCatalogEntry(db: Db, access: Access, kind: Catalog, key: s
 
 const membershipSelect = {
   id: true, active: true, allEstablishments: true, employeeId: true, permissions: true,
-  identity: { select: { issuer: true, subject: true, kind: true, active: true } },
+  identity: { select: { issuer: true, subject: true, kind: true, active: true, account: { select: { email: true } } } },
   grants: { select: { establishmentId: true } }
 } as const;
 
-function membershipResult(row: { id: string; active: boolean; allEstablishments: boolean; employeeId: string | null; permissions: string[]; identity: { issuer: string; subject: string; kind: string; active: boolean }; grants: { establishmentId: string }[] }) {
+function membershipResult(row: { id: string; active: boolean; allEstablishments: boolean; employeeId: string | null; permissions: string[]; identity: { issuer: string; subject: string; kind: string; active: boolean; account: { email: string } | null }; grants: { establishmentId: string }[] }) {
   return {
-    id: row.id, issuer: row.identity.issuer, subject: row.identity.subject, kind: row.identity.kind,
+    id: row.id, email: row.identity.account?.email ?? null, issuer: row.identity.issuer, subject: row.identity.subject, kind: row.identity.kind,
     identityActive: row.identity.active, active: row.active, employeeId: row.employeeId,
     allEstablishments: row.allEstablishments, establishmentIds: row.grants.map(grant => grant.establishmentId),
     permissions: row.permissions
@@ -431,10 +430,9 @@ export function createMembership(db: Db, access: Access, key: string, input: z.i
   organizationAdmin(access);
   return createOnce(db, access, "memberships", key, input, async resourceId => {
     await validateMembershipTarget(db, access.organizationId, input.employeeId, input.allEstablishments, input.establishmentIds);
-    const identity = await db.externalIdentity.upsert({
-      where: { issuer_subject: { issuer: input.issuer, subject: input.subject } },
-      update: {}, create: { issuer: input.issuer, subject: input.subject, kind: input.kind }
-    });
+    const account = await db.localAccount.findUnique({ where: { email: input.email.toLowerCase() }, include: { identity: true } });
+    if (!account?.identity || !account.active || !account.identity.active) throw new ApiError(422, "account_not_found");
+    const identity = account.identity;
     if (identity.kind !== input.kind) throw new ApiError(409, "identity_kind_conflict");
     await db.membership.create({
       data: { id: resourceId, organizationId: access.organizationId, identityId: identity.id,

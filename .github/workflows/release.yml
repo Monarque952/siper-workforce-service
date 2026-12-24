@@ -36,8 +36,10 @@ jobs:
         run: npm run api:lint
       - name: Run synthetic authorization smoke checks
         run: npm run ci:smoke
-      - name: Verify Auth token contract
+      - name: Verify local authentication contract
         run: npm run test:auth-contract
+      - name: Run local authentication API smoke checks
+        run: npm run test:local-auth-api
       - name: Audit production dependencies
         run: npm audit --omit=dev --omit=peer --omit=optional --audit-level=high
       - name: Package application

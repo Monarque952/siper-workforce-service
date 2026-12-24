@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
-import type { Authenticate } from "./auth.js";
+import { changeLocalPassword, createLocalAccountRecord, hashPassword, loginLocal, revokeAllLocalSessions, revokeLocalSession, type Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import { recordMutation } from "./platform.js";
 import {
@@ -97,6 +97,58 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
   app.get("/api/v1", async () => ({
     name: "SIPER Workforce API", version: "v1", resources: ["organization", ...catalogs, "employees", "memberships", "contracts", "attendance", "leave-requests", "dependents", "recruiting/requisitions", "recruiting/candidates", "recruiting/applications", "onboarding/cases", "onboarding/tasks", "documents", "offboarding/cases", "offboarding/tasks", "time-entries", "time-summaries", "leave-policies", "leave-balances", "leave-accrual-runs", "holiday-calendars", "work-schedules", "work-schedule-assignments", "work-shifts", "work-shift-assignments", "overtime-rules", "telework-policies", "telework-declarations", "performance-goals", "performance-reviews", "training-courses", "training-sessions", "training-enrollments", "training-certifications", "expense-reports", "workforce-plans", "succession-plans", "travel-requests", "payroll-configurations", "compensation-records", "payroll-periods", "payroll-inputs", "payroll-results", "payslip-metadata", "payroll-transfers", "payroll-settlements", "bulk-jobs", "webhook-subscriptions", "webhook-deliveries", "retention-policies", "legal-holds", "compliance-requests", "workflows/definitions", "workflows/instances", "workflows/delegations", "notifications", "reports"]
   }));
+
+  app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const body = request.body as { email?: unknown; password?: unknown };
+    if (typeof body?.email !== "string" || typeof body?.password !== "string") {
+      throw new ApiError(400, "invalid_request");
+    }
+    return reply.send(await loginLocal(db, body.email, body.password));
+  });
+  app.post("/api/v1/auth/logout", async request => {
+    await revokeLocalSession(db, request.headers.authorization);
+    return { ok: true };
+  });
+  app.get("/api/v1/auth/me", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const account = await db.localAccount.findUnique({ where: { id: principal.subject }, select: { id: true, email: true, displayName: true, kind: true, active: true, createdAt: true } });
+    if (!account || !account.active) throw new ApiError(401, "unauthorized");
+    return { ...account, createdAt: account.createdAt.toISOString() };
+  });
+  app.post("/api/v1/auth/password", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const body = request.body as { currentPassword?: unknown; newPassword?: unknown };
+    if (typeof body?.currentPassword !== "string" || typeof body?.newPassword !== "string") throw new ApiError(400, "invalid_request");
+    await changeLocalPassword(db, principal.subject, body.currentPassword, body.newPassword);
+    return { ok: true, sessionsRevoked: true };
+  });
+  app.post("/api/v1/auth/sessions/revoke-all", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    await revokeAllLocalSessions(db, principal.subject);
+    return { ok: true };
+  });
+  app.post("/api/v1/auth/accounts", async (request, reply) => {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    const body = request.body as Record<string, unknown>;
+    if (typeof body?.email !== "string" || typeof body?.displayName !== "string" || typeof body?.password !== "string") throw new ApiError(400, "invalid_request");
+    const emailValue = body.email;
+    const passwordValue = body.password;
+    const displayNameValue = body.displayName;
+    const { password: _password, displayName: _displayName, ...membershipBody } = body;
+    const membershipInputValue = membershipInput.parse(membershipBody);
+    const passwordHash = await hashPassword(passwordValue);
+    const result = await db.$transaction(async tx => {
+      const access = await authorize(tx, principal, organizationId, "hr:admin");
+      const email = emailValue.trim().toLowerCase();
+      const existing = await tx.localAccount.findUnique({ where: { email }, select: { id: true } });
+      if (existing) throw new ApiError(409, "account_exists");
+      const account = await createLocalAccountRecord(tx, { email, displayName: displayNameValue, kind: membershipInputValue.kind }, passwordHash);
+      const membership = await createMembership(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), membershipInputValue);
+      return { account: { id: account.account.id, email: account.account.email, displayName: account.account.displayName, kind: account.account.kind }, membership };
+    });
+    return reply.code(201).send(result);
+  });
 
   async function scoped<T>(request: FastifyRequest, permission: string,
     run: (tx: Prisma.TransactionClient, access: Access) => Promise<T>) {

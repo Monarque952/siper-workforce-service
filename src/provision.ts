@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { createLocalAccountRecord, hashPassword, LOCAL_ISSUER } from "./auth.js";
 
 const args = process.argv.slice(2);
 function value(name: string) { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : undefined; }
@@ -11,12 +12,14 @@ function fail(message: string): never { console.error(`Provisioning refused: ${m
 function transactionFail(message: string): never { throw new Error(`Provisioning refused: ${message}`); }
 
 if (args.includes("--help") || args.length === 0) {
-  console.log(`Usage: npm run db:provision -- --confirm PROVISION --issuer <https-url> --subject <sub> [options]
+  console.log(`Usage: npm run db:provision -- --confirm PROVISION --email <email> --password <password> [options]
 
 Required:
   --confirm PROVISION             Explicit destructive-scope acknowledgement
-  --issuer <https-url>            Exact Auth issuer stored as the identity key
-  --subject <subject>             Exact Auth subject stored as the identity key
+  --email <email>                 Local SIPER account email
+  --password <password>           Local SIPER account password (12+ characters)
+  --password-stdin                Read the password from standard input
+  --display-name <name>           Local account display name
 
 Organization:
   --organization-name <name>      Create a new organization
@@ -30,13 +33,21 @@ Membership:
   --inactive                      Create the membership inactive
 
 This command is intended for a trusted operator or deployment job. It is not an HTTP
-bootstrap endpoint and never accepts passwords, tokens or client secrets.`);
+bootstrap endpoint and never accepts tokens or client secrets.`);
   process.exit(0);
 }
 
 if (value("--confirm") !== "PROVISION") fail("pass --confirm PROVISION explicitly");
-const issuer = value("--issuer");
-const subject = value("--subject");
+const email = value("--email");
+const passwordArgument = value("--password");
+const password = passwordArgument ?? (args.includes("--password-stdin") ? await new Promise<string>((resolve, reject) => {
+  let value = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", chunk => { value += chunk; });
+  process.stdin.on("end", () => resolve(value.trim()));
+  process.stdin.on("error", reject);
+}) : undefined);
+const displayName = value("--display-name") ?? email;
 const organizationName = value("--organization-name");
 const organizationId = value("--organization-id");
 const kind = value("--kind") ?? "HUMAN";
@@ -44,9 +55,8 @@ const allEstablishments = args.includes("--all-establishments");
 const establishmentIds = values("--establishment");
 const permissions = (value("--permissions") ?? "hr:admin").split(",").map(item => item.trim()).filter(Boolean);
 
-if (!issuer || !subject) fail("--issuer and --subject are required");
-if (!issuer.startsWith("https://")) fail("--issuer must use HTTPS");
-if (subject.length > 500) fail("--subject is too long");
+if (!email || !password || !displayName) fail("--email, --password and --display-name are required");
+if (password.length < 12) fail("--password must contain at least 12 characters");
 if (organizationName && (organizationName.trim().length === 0 || organizationName.length > 120)) fail("--organization-name must contain 1 to 120 characters");
 if (!organizationName && !organizationId) fail("choose --organization-name or --organization-id");
 if (organizationName && organizationId) fail("do not combine organization creation and selection");
@@ -56,6 +66,7 @@ if (permissions.length === 0 || permissions.length > 100 || permissions.some(ite
 
 const db = new PrismaClient();
 try {
+  const passwordHash = await hashPassword(password);
   const result = await db.$transaction(async tx => {
     let organization: { id: string; name: string };
     if (organizationId) {
@@ -66,9 +77,13 @@ try {
     } else {
       organization = await tx.organization.create({ data: { name: organizationName! }, select: { id: true, name: true } });
     }
-    const existingIdentity = await tx.externalIdentity.findUnique({ where: { issuer_subject: { issuer, subject } }, select: { id: true, kind: true } });
-    if (existingIdentity && existingIdentity.kind !== kind) transactionFail("existing identity has a different principal kind");
-    const identity = existingIdentity ?? await tx.externalIdentity.create({ data: { issuer, subject, kind: kind as "HUMAN" | "SERVICE" }, select: { id: true } });
+    const existingAccount = await tx.localAccount.findUnique({ where: { email: email.toLowerCase() }, select: { id: true, kind: true, active: true } });
+    const account = existingAccount ?? (await createLocalAccountRecord(tx, { email, displayName, kind: kind as "HUMAN" | "SERVICE" }, passwordHash)).account;
+    if (!account) transactionFail("local account was not found");
+    if (account.kind !== kind) transactionFail("account kind does not match --kind");
+    if (!account.active) transactionFail("local account is inactive");
+    const identity = await tx.externalIdentity.findUnique({ where: { accountId: account.id }, select: { id: true } });
+    if (!identity) transactionFail("local account identity is missing");
     const existingMembership = await tx.membership.findUnique({ where: { organizationId_identityId: { organizationId: organization.id, identityId: identity.id } }, select: { id: true } });
     if (existingMembership) transactionFail("membership already exists; use the authenticated membership PATCH workflow");
     if (!allEstablishments) {
@@ -80,7 +95,7 @@ try {
         permissions, grants: allEstablishments ? undefined : { create: establishmentIds.map(establishmentId => ({ organizationId: organization.id, establishmentId })) } },
       select: { id: true, active: true }
     });
-    return { organization, membership, identity: { issuer, subject, kind } };
+    return { organization, membership, account: { email: email.toLowerCase(), kind, issuer: LOCAL_ISSUER } };
   });
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {

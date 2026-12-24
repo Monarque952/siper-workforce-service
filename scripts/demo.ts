@@ -2,14 +2,11 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaClient } from "@prisma/client";
-import { generateKeyPair, SignJWT } from "jose";
-import { tokenVerifier } from "../src/auth.js";
+import { createLocalAccount, localAuthenticator, loginLocal } from "../src/auth.js";
 import { buildApp } from "../src/app.js";
 
 if (process.env.NODE_ENV === "production") throw new Error("Local synthetic demo only");
 const host = "127.0.0.1";
-const issuer = "https://synthetic.siper.invalid";
-const keys = await generateKeyPair("RS256");
 const database = await PGlite.create();
 const migrations = "prisma/migrations";
 for (const entry of (await readdir(migrations, { withFileTypes: true })).sort((a,b) => a.name.localeCompare(b.name))) {
@@ -22,7 +19,7 @@ await socket.start();
 const db = new PrismaClient({
   datasourceUrl: "postgresql://postgres@" + socket.getServerConn() + "/postgres?connection_limit=1&sslmode=disable"
 });
-const app = buildApp(db, tokenVerifier(issuer, async () => keys.publicKey, ["demo-web"], ["demo-job"]));
+const app = buildApp(db, localAuthenticator(db));
 
 async function seed() {
   const org = await db.organization.create({ data: { name: "Demo A" } });
@@ -40,9 +37,9 @@ async function seed() {
   }
   for (const subject of ["operator", "reader", "service"]) {
     const admin = subject === "operator";
-    const identity = await db.externalIdentity.create({ data: {
-      issuer, subject, kind: subject === "service" ? "SERVICE" : "HUMAN"
-    } });
+    const kind = subject === "service" ? "SERVICE" : "HUMAN";
+    const account = await createLocalAccount(db, { email: `${subject}@demo.siper.local`, displayName: subject, password: `demo-${subject}-password-2026`, kind });
+    const identity = account.identity;
     const membership = await db.membership.create({ data: {
       organizationId, active: true, allEstablishments: admin, identityId: identity.id,
       permissions: ["hr:employees:read", "hr:organization:read", "hr:contracts:read", "hr:attendance:read", "hr:leave:read", "hr:dependents:read", "hr:reports:read", "hr:recruiting:read", "hr:onboarding:read", "hr:documents:read", "hr:offboarding:read", "hr:time:read", "hr:performance:read", "hr:training:read", "hr:expenses:read", "hr:planning:read", "hr:payroll:read", "hr:integrations:read", "hr:compliance:read", "hr:workflows:read", "hr:workflows:write", "hr:notifications:read", "hr:notifications:write",
@@ -54,18 +51,13 @@ async function seed() {
       } });
     }
   }
+  await createLocalAccount(db, { email: "member@demo.siper.local", displayName: "Member", password: "demo-member-password-2026" });
   return { organizationId, otherOrganizationId: other.id, north: north.id, south: south.id,
-    departmentId: department.id, positionId: position.id };
+    departmentId: department.id, positionId: position.id, memberEmail: "member@demo.siper.local" };
 }
 
 async function sign(subject: string) {
-  const service = subject === "service";
-  return new SignJWT({
-    scope: service ? "siper:service" : "siper:access",
-    azp: service ? "demo-job" : "demo-web", typ: "Bearer"
-  }).setProtectedHeader({ alg: "RS256", typ: "JWT" })
-    .setIssuer(issuer).setSubject(subject).setAudience("siper-api")
-    .setIssuedAt().setExpirationTime("5m").sign(keys.privateKey);
+  return (await loginLocal(db, `${subject}@demo.siper.local`, `demo-${subject}-password-2026`)).accessToken;
 }
 
 const file = ".siper-demo/session-" + process.pid + ".json";
@@ -83,7 +75,7 @@ try {
   await mkdir(".siper-demo", { recursive: true });
   const url = await app.listen({ host, port: Number(process.env.SIPER_DEMO_PORT ?? 3100) });
   async function refresh() {
-    const session = { url, issuer, ...fixtures, operator: await sign("operator"),
+    const session = { url, ...fixtures, operator: await sign("operator"),
       reader: await sign("reader"), service: await sign("service") };
     await writeFile(file, JSON.stringify(session, null, 2), { mode: 0o600 });
   }

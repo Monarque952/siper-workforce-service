@@ -1,24 +1,17 @@
-# SIPER bootstrap and first administrator
+# SIPER bootstrap
 
-SIPER deliberately does not expose organization creation or a public “make me admin” endpoint. Monarque Auth owns global accounts; SIPER owns organizations, memberships, establishments and HR permissions. The first local membership therefore has to be provisioned by a trusted operator or deployment job after the Auth subject is known.
+The first administrator is created by a trusted operator, not by a public self-service endpoint.
 
-## Trusted provisioning command
-
-The repository provides `npm run db:provision`. It runs against `DATABASE_URL`, requires an explicit `--confirm PROVISION`, uses the exact `(issuer, subject)` identity key, and creates the organization plus its first membership in one transaction. It never accepts passwords, JWTs or Auth client secrets.
-
-Create an organization-wide first administrator:
-
-```powershell
-$env:DATABASE_URL = 'postgresql://siper:siper@127.0.0.1:5432/siper'
-npm run db:provision -- --confirm PROVISION `
-  --organization-name 'SIPER Demo' `
-  --issuer 'https://auth.example/realms/monarque' `
-  --subject '<exact-auth-subject>' `
-  --kind HUMAN `
-  --all-establishments `
-  --permissions 'hr:admin,hr:organization:read,hr:organization:write,hr:employees:read,hr:employees:write,hr:contracts:read,hr:contracts:write,hr:attendance:read,hr:attendance:write,hr:leave:read,hr:leave:write,hr:dependents:read,hr:dependents:write,hr:reports:read'
+```bash
+npm run db:provision -- --confirm PROVISION \
+  --email admin@example.com \
+  --password 'use-a-secret-password-with-12-or-more-characters' \
+  --display-name 'SIPER Administrator' \
+  --organization-name 'My organization' \
+  --all-establishments \
+  --permissions hr:admin
 ```
 
-For an existing organization, replace `--organization-name` with `--organization-id`. For a scoped operator, omit `--all-establishments` and repeat `--establishment <uuid>` for active establishments.
+The command creates a local SIPER account when the email does not exist, creates the organization, and creates the first membership in one database transaction. It never accepts tokens or client secrets. Use a secret manager or an interactive shell rather than putting a real password in shell history.
 
-After provisioning, use the normal authenticated membership API to adjust grants or revoke access. Do not commit the command, issuer configuration, tokens or secrets to source control. A real Auth integration must still pass the Monarque Auth G6 qualification and a synthetic SIPER end-to-end journey before real data is introduced.
+After bootstrap, log in through `POST /api/v1/auth/login`. Memberships can then be managed through the authenticated `hr:admin` API.

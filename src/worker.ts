@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { processBulkJobs } from "./bulk-processing.js";
+import { cleanupExpiredLocalSessions } from "./auth.js";
 
 const db = new PrismaClient();
 const intervalMs = Number(process.env.SIPER_WORKER_INTERVAL_MS ?? 5000);
@@ -111,7 +112,8 @@ export async function runWorkerOnce() {
   const outbox = await processOutbox();
   const webhooks = await processWebhookDeliveries();
   const bulk = await processBulkJobs(db, batchSize);
-  return { outbox, webhooks, bulk };
+  const expiredSessions = (await cleanupExpiredLocalSessions(db)).count;
+  return { outbox, webhooks, bulk, expiredSessions };
 }
 
 export async function disconnectWorker() {

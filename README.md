@@ -26,26 +26,25 @@ Payroll, production operations, inventory, equipment management and biometric in
 - PostgreSQL;
 - REST API;
 - Docker-ready;
-- independent authentication boundary;
-- provider-neutral external identity mapping;
+- integrated local authentication boundary;
+- revocable PostgreSQL-backed sessions;
 - versioned OpenAPI contract;
 - tenant-ready data boundaries.
 
 ## Integration and evolution
 
-SIPER is autonomous and does not depend on a particular client application or frontend framework. It integrates through HTTPS, JSON and versioned REST endpoints. Its compatibility contract with Monarque Auth is documented in [docs/CONNECT-COMPATIBILITY.md](docs/CONNECT-COMPATIBILITY.md).
+SIPER is autonomous and does not depend on a separate identity provider. It integrates through HTTPS, JSON and versioned REST endpoints. Authentication, account storage and session revocation are owned by SIPER.
 
 - [API and local walkthrough](docs/API.md)
 - [Expanded SIRH roadmap](docs/HR-SUITE-ROADMAP.md)
 - [OpenAPI contract](openapi/openapi.yaml)
 - [Authentication boundary](docs/AUTHENTICATION.md)
 - [Bootstrap and first administrator](docs/BOOTSTRAP.md)
-- [Monarque Auth integration readiness](docs/AUTH-INTEGRATION-READINESS.md)
 - [Scalability and evolution plan](docs/SCALABILITY.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Progress tracking](docs/PROGRESS.md)
 
-Monarque Auth provides the global identity boundary while SIPER remains the owner of HR data and HR permissions. No direct database sharing or mobile administrative credential is required.
+SIPER owns accounts, credentials, sessions, organizations, memberships, employees and HR permissions. No external identity database or credential service is required.
 
 ## Local demo
 

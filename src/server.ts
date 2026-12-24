@@ -1,8 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import { buildApp } from "./app.js";
-import { configuredVerifier } from "./auth.js";
+import { localAuthenticator } from "./auth.js";
 
-const app = buildApp(new PrismaClient(), configuredVerifier());
+const db = new PrismaClient();
+const app = buildApp(db, localAuthenticator(db));
 const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? "127.0.0.1";
 
