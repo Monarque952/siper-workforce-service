@@ -16,11 +16,15 @@ The response contains an opaque bearer token and its expiration time. The token 
 
 `GET /api/v1/auth/me` returns the current account. An administrator with `hr:admin` and organization-wide access can create another account and its membership with `POST /api/v1/auth/accounts`, using an `Idempotency-Key`.
 
+Administrators can list accounts, update account identity/activity, reset a password, list sessions and revoke an individual session within their organization. Session tokens are never returned by these administrative endpoints.
+
 `POST /api/v1/auth/password` changes the current password and revokes every session. `POST /api/v1/auth/sessions/revoke-all` revokes every current session without changing the password.
 
 ## Passwords and sessions
 
 Passwords are hashed with Node.js `scrypt` using a random salt. Passwords are never logged or stored in clear text. Sessions expire after twelve hours and are checked against the account's active state and the local identity's active state on every request.
+
+Authentication events (successful and failed login, logout, password changes/resets, account updates and session revocation) are retained in the append-only `AuthAuditEvent` table without passwords or bearer tokens.
 
 ## Authorization
 

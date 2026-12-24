@@ -179,4 +179,4 @@ Invoke-RestMethod -Uri "$url/$($created.id)" -Headers $headers
 
 The `operator` has read and write access across both sites. The `reader` and `service` profiles have read access only to Nord. All three lack membership in the second organization. Use the profile tokens from the session file as needed. Local demo sessions expire after twelve hours and the file is valid only for the current demo process.
 
-The in-memory demo uses a single database connection. Persistent PostgreSQL concurrency, account provisioning and business workflows for contracts, attendance, leave, dependents and reports remain separate delivery steps.
+The in-memory demo uses a single database connection. Persistent PostgreSQL concurrency and VPS operational runbooks remain separate delivery steps; account provisioning and local authentication are executable through the documented bootstrap and API flows.

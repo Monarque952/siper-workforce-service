@@ -10,7 +10,8 @@ const fakeDb = {
   localAccount: { findUnique: async () => account },
   authSession: {
     create: async () => ({ expiresAt: new Date(Date.now() + 3600000) }),
-    findUnique: async () => ({ expiresAt: new Date(Date.now() + 3600000), account })
+    findUnique: async () => ({ id: "session-1", expiresAt: new Date(Date.now() + 3600000), account }),
+    update: async () => ({})
   }
 } as never;
 

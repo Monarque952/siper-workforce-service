@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
-import { changeLocalPassword, createLocalAccountRecord, hashPassword, loginLocal, revokeAllLocalSessions, revokeLocalSession, type Authenticate } from "./auth.js";
+import { changeLocalPassword, createLocalAccountRecord, hashPassword, loginLocal, recordAuthAudit, revokeAllLocalSessions, revokeLocalSession, type Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import { recordMutation } from "./platform.js";
 import {
@@ -103,10 +103,19 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     if (typeof body?.email !== "string" || typeof body?.password !== "string") {
       throw new ApiError(400, "invalid_request");
     }
-    return reply.send(await loginLocal(db, body.email, body.password));
+    try {
+      const result = await loginLocal(db, body.email, body.password);
+      await recordAuthAudit(db, "login", request.id, result.account.id, "SUCCEEDED");
+      return reply.send(result);
+    } catch (error) {
+      await recordAuthAudit(db, "login", request.id, undefined, "FAILED", { email: body.email.trim().toLowerCase() });
+      throw error;
+    }
   });
   app.post("/api/v1/auth/logout", async request => {
+    const principal = await authenticate(request.headers.authorization);
     await revokeLocalSession(db, request.headers.authorization);
+    await recordAuthAudit(db, "logout", request.id, principal.subject);
     return { ok: true };
   });
   app.get("/api/v1/auth/me", async request => {
@@ -120,11 +129,13 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     const body = request.body as { currentPassword?: unknown; newPassword?: unknown };
     if (typeof body?.currentPassword !== "string" || typeof body?.newPassword !== "string") throw new ApiError(400, "invalid_request");
     await changeLocalPassword(db, principal.subject, body.currentPassword, body.newPassword);
+    await recordAuthAudit(db, "password_change", request.id, principal.subject);
     return { ok: true, sessionsRevoked: true };
   });
   app.post("/api/v1/auth/sessions/revoke-all", async request => {
     const principal = await authenticate(request.headers.authorization);
     await revokeAllLocalSessions(db, principal.subject);
+    await recordAuthAudit(db, "sessions_revoke_all", request.id, principal.subject);
     return { ok: true };
   });
   app.post("/api/v1/auth/accounts", async (request, reply) => {
@@ -138,16 +149,102 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     const { password: _password, displayName: _displayName, ...membershipBody } = body;
     const membershipInputValue = membershipInput.parse(membershipBody);
     const passwordHash = await hashPassword(passwordValue);
+    const operationKey = idempotencyKey.parse(request.headers["idempotency-key"]);
+    const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
     const result = await db.$transaction(async tx => {
       const access = await authorize(tx, principal, organizationId, "hr:admin");
       const email = emailValue.trim().toLowerCase();
+      const resourceId = randomUUID();
+      const receipt = await tx.creationReceipt.createMany({ data: [{ organizationId, membershipId: access.membershipId, operation: "auth-accounts", key: operationKey, requestHash, resourceId }], skipDuplicates: true });
+      if (!receipt.count) {
+        const previous = await tx.creationReceipt.findUniqueOrThrow({ where: { organizationId_membershipId_operation_key: { organizationId, membershipId: access.membershipId, operation: "auth-accounts", key: operationKey } } });
+        if (previous.requestHash !== requestHash) throw new ApiError(409, "idempotency_conflict");
+        const existingAccount = await tx.localAccount.findUniqueOrThrow({ where: { id: previous.resourceId }, select: { id: true, email: true, displayName: true, kind: true, createdAt: true, identity: { select: { id: true } } } });
+        const existingMembership = await tx.membership.findUniqueOrThrow({ where: { organizationId_identityId: { organizationId, identityId: existingAccount.identity!.id } }, select: { id: true, active: true, allEstablishments: true, employeeId: true, permissions: true, grants: { select: { establishmentId: true } } } });
+        return { account: { id: existingAccount.id, email: existingAccount.email, displayName: existingAccount.displayName, kind: existingAccount.kind }, membership: { id: existingMembership.id } };
+      }
       const existing = await tx.localAccount.findUnique({ where: { email }, select: { id: true } });
       if (existing) throw new ApiError(409, "account_exists");
-      const account = await createLocalAccountRecord(tx, { email, displayName: displayNameValue, kind: membershipInputValue.kind }, passwordHash);
-      const membership = await createMembership(tx, access, idempotencyKey.parse(request.headers["idempotency-key"]), membershipInputValue);
+      const account = await createLocalAccountRecord(tx, { id: resourceId, email, displayName: displayNameValue, kind: membershipInputValue.kind }, passwordHash);
+      const membership = await createMembership(tx, access, operationKey, membershipInputValue);
+      await recordAuthAudit(tx, "account_create", request.id, account.account.id, "SUCCEEDED", { organizationId });
       return { account: { id: account.account.id, email: account.account.email, displayName: account.account.displayName, kind: account.account.kind }, membership };
     });
     return reply.code(201).send(result);
+  });
+  app.get("/api/v1/auth/accounts", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    return db.$transaction(async tx => {
+      await authorize(tx, principal, organizationId, "hr:admin");
+      const memberships = await tx.membership.findMany({ where: { organizationId }, select: { id: true, active: true, permissions: true, identity: { select: { account: { select: { id: true, email: true, displayName: true, kind: true, active: true, createdAt: true } } } } }, orderBy: { id: "asc" } });
+      const seen = new Set<string>();
+      return { items: memberships.flatMap(row => row.identity.account && !seen.has(row.identity.account.id) ? (seen.add(row.identity.account.id), [{ ...row.identity.account, createdAt: row.identity.account.createdAt.toISOString(), membershipId: row.id, membershipActive: row.active, permissions: row.permissions }]) : []), nextCursor: null };
+    });
+  });
+  app.patch<{ Params: { id: string } }>("/api/v1/auth/accounts/:id", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    const accountId = id.parse(request.params.id);
+    const body = request.body as { email?: unknown; displayName?: unknown; active?: unknown };
+    if (body?.email === undefined && body?.displayName === undefined && body?.active === undefined) throw new ApiError(400, "invalid_request");
+    const emailValue = typeof body?.email === "string" ? body.email : undefined;
+    const displayNameValue = typeof body?.displayName === "string" ? body.displayName : undefined;
+    if (body?.email !== undefined && (emailValue === undefined || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue.trim()) || emailValue.trim().length > 320)) throw new ApiError(400, "invalid_email");
+    if (body?.displayName !== undefined && (displayNameValue === undefined || displayNameValue.trim().length < 1 || displayNameValue.trim().length > 160)) throw new ApiError(400, "invalid_display_name");
+    if (body?.active !== undefined && typeof body.active !== "boolean") throw new ApiError(400, "invalid_request");
+    return db.$transaction(async tx => {
+      await authorize(tx, principal, organizationId, "hr:admin");
+      const member = await tx.membership.findFirst({ where: { organizationId, identity: { accountId } }, select: { identity: { select: { id: true } } } });
+      if (!member) throw new ApiError(404, "not_found");
+      const account = await tx.localAccount.update({ where: { id: accountId }, data: { email: emailValue === undefined ? undefined : emailValue.trim().toLowerCase(), displayName: displayNameValue === undefined ? undefined : displayNameValue.trim(), active: body.active as boolean | undefined, identity: body.active === undefined ? undefined : { update: { active: body.active as boolean } } }, select: { id: true, email: true, displayName: true, kind: true, active: true, createdAt: true } });
+      await recordAuthAudit(tx, "account_update", request.id, accountId, "SUCCEEDED", { organizationId });
+      return { ...account, createdAt: account.createdAt.toISOString() };
+    });
+  });
+  app.post<{ Params: { id: string } }>("/api/v1/auth/accounts/:id/reset-password", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    const accountId = id.parse(request.params.id);
+    const body = request.body as { password?: unknown };
+    if (typeof body?.password !== "string") throw new ApiError(400, "invalid_request");
+    const passwordHash = await hashPassword(body.password);
+    return db.$transaction(async tx => {
+      await authorize(tx, principal, organizationId, "hr:admin");
+      const member = await tx.membership.findFirst({ where: { organizationId, identity: { accountId } }, select: { id: true } });
+      if (!member) throw new ApiError(404, "not_found");
+      await tx.localAccount.update({ where: { id: accountId }, data: { passwordHash } });
+      await tx.authSession.deleteMany({ where: { accountId } });
+      await recordAuthAudit(tx, "password_reset", request.id, accountId, "SUCCEEDED", { organizationId });
+      return { ok: true, sessionsRevoked: true };
+    });
+  });
+  app.get<{ Params: { id: string } }>("/api/v1/auth/accounts/:id/sessions", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    const accountId = id.parse(request.params.id);
+    return db.$transaction(async tx => {
+      await authorize(tx, principal, organizationId, "hr:admin");
+      const member = await tx.membership.findFirst({ where: { organizationId, identity: { accountId } }, select: { id: true } });
+      if (!member) throw new ApiError(404, "not_found");
+      const sessions = await tx.authSession.findMany({ where: { accountId }, select: { id: true, createdAt: true, lastUsedAt: true, expiresAt: true }, orderBy: { createdAt: "desc" } });
+      return { items: sessions.map(session => ({ ...session, createdAt: session.createdAt.toISOString(), lastUsedAt: session.lastUsedAt?.toISOString() ?? null, expiresAt: session.expiresAt.toISOString() })), nextCursor: null };
+    });
+  });
+  app.delete<{ Params: { id: string; sessionId: string } }>("/api/v1/auth/accounts/:id/sessions/:sessionId", async request => {
+    const principal = await authenticate(request.headers.authorization);
+    const organizationId = id.parse(request.headers["x-tenant-id"]);
+    const accountId = id.parse(request.params.id);
+    const sessionId = id.parse(request.params.sessionId);
+    return db.$transaction(async tx => {
+      await authorize(tx, principal, organizationId, "hr:admin");
+      const member = await tx.membership.findFirst({ where: { organizationId, identity: { accountId } }, select: { id: true } });
+      if (!member) throw new ApiError(404, "not_found");
+      const deleted = await tx.authSession.deleteMany({ where: { id: sessionId, accountId } });
+      if (!deleted.count) throw new ApiError(404, "not_found");
+      await recordAuthAudit(tx, "session_revoke", request.id, accountId, "SUCCEEDED", { organizationId, sessionId });
+      return { ok: true };
+    });
   });
 
   async function scoped<T>(request: FastifyRequest, permission: string,
