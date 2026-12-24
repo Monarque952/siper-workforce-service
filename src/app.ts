@@ -198,6 +198,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
       const member = await tx.membership.findFirst({ where: { organizationId, identity: { accountId } }, select: { identity: { select: { id: true } } } });
       if (!member) throw new ApiError(404, "not_found");
       const account = await tx.localAccount.update({ where: { id: accountId }, data: { email: emailValue === undefined ? undefined : emailValue.trim().toLowerCase(), displayName: displayNameValue === undefined ? undefined : displayNameValue.trim(), active: body.active as boolean | undefined, identity: body.active === undefined ? undefined : { update: { active: body.active as boolean } } }, select: { id: true, email: true, displayName: true, kind: true, active: true, createdAt: true } });
+      if (body.active === false) await tx.authSession.deleteMany({ where: { accountId } });
       await recordAuthAudit(tx, "account_update", request.id, accountId, "SUCCEEDED", { organizationId });
       return { ...account, createdAt: account.createdAt.toISOString() };
     });
@@ -213,7 +214,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
       await authorize(tx, principal, organizationId, "hr:admin");
       const member = await tx.membership.findFirst({ where: { organizationId, identity: { accountId } }, select: { id: true } });
       if (!member) throw new ApiError(404, "not_found");
-      await tx.localAccount.update({ where: { id: accountId }, data: { passwordHash } });
+      await tx.localAccount.update({ where: { id: accountId }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null } });
       await tx.authSession.deleteMany({ where: { accountId } });
       await recordAuthAudit(tx, "password_reset", request.id, accountId, "SUCCEEDED", { organizationId });
       return { ok: true, sessionsRevoked: true };

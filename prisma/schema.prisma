@@ -1303,6 +1303,8 @@ model LocalAccount {
   passwordHash String
   kind         PrincipalKind   @default(HUMAN)
   active       Boolean         @default(true)
+  failedLoginCount Int          @default(0)
+  lockedUntil   DateTime?
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   identity     ExternalIdentity?

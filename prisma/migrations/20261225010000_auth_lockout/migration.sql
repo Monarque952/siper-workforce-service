@@ -1,0 +1,2 @@
+ALTER TABLE "LocalAccount" ADD COLUMN "failedLoginCount" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "LocalAccount" ADD COLUMN "lockedUntil" TIMESTAMP(3);
