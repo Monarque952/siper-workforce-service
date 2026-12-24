@@ -14,15 +14,25 @@ permissions:
 
 jobs:
   dependency-review:
-    name: Review dependency changes
+    name: Review dependency vulnerabilities
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     steps:
-      - name: Review dependencies
-        uses: actions/dependency-review-action@v4
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          repository: Monarque952/siper-workforce-service
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
   codeql:
     name: CodeQL JavaScript and TypeScript
