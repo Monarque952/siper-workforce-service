@@ -85,7 +85,7 @@ try {
 
   const worker = await import("../src/worker.js");
   const result = await worker.runWorkerOnce();
-  assert.deepEqual(result, { outbox: 1, webhooks: 2, bulk: 6 });
+  assert.deepEqual(result, { outbox: 1, webhooks: 2, bulk: 6, expiredSessions: 0 });
   assert.equal(bodies.length, 2);
   assert.deepEqual(JSON.parse(bodies[0]!), payload);
   assert(receivedSignatures.some((signature, index) => signature === `sha256=${createHmac("sha256", secret).update(bodies[index]!).digest("hex")}`));
