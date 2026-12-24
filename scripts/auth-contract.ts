@@ -3,11 +3,11 @@ import { hashPassword, localAuthenticator, loginLocal } from "../src/auth.js";
 import { ApiError } from "../src/errors.js";
 
 const passwordHash = await hashPassword("correct horse battery staple");
-const account = { id: "account-1", email: "admin@siper.local", displayName: "Admin", passwordHash, kind: "HUMAN" as const, active: true,
+const account = { id: "account-1", email: "admin@siper.local", displayName: "Admin", passwordHash, kind: "HUMAN" as const, active: true, failedLoginCount: 0, lockedUntil: null,
   identity: { id: "identity-1", subject: "account-1", active: true, kind: "HUMAN" as const } };
 let createdToken = "a".repeat(43);
 const fakeDb = {
-  localAccount: { findUnique: async () => account },
+  localAccount: { findUnique: async () => account, update: async () => account },
   authSession: {
     create: async () => ({ expiresAt: new Date(Date.now() + 3600000) }),
     findUnique: async () => ({ id: "session-1", expiresAt: new Date(Date.now() + 3600000), account }),
