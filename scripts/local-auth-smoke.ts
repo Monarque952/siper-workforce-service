@@ -43,6 +43,12 @@ try {
   const sessions = await fetch(`${url}/api/v1/auth/accounts/${createdAccount.account.id}/sessions`, { headers: { ...auth, "x-tenant-id": organization.id } });
   assert.equal(sessions.status, 200);
   assert.equal((await sessions.json() as { items: Array<{ id: string }> }).items.length, 1);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const failedLogin = await fetch(`${url}/api/v1/auth/login`, { method: "POST", headers: json(null), body: JSON.stringify({ email: "user@siper.local", password: "wrong password" }) });
+    assert.equal(failedLogin.status, 401);
+  }
+  const lockedLogin = await fetch(`${url}/api/v1/auth/login`, { method: "POST", headers: json(null), body: JSON.stringify({ email: "user@siper.local", password: "another correct password" }) });
+  assert.equal(lockedLogin.status, 401);
   const updated = await fetch(`${url}/api/v1/auth/accounts/${createdAccount.account.id}`, { method: "PATCH", headers: { ...auth, "x-tenant-id": organization.id, ...json(null) }, body: JSON.stringify({ displayName: "Updated User" }) });
   assert.equal(updated.status, 200);
   const reset = await fetch(`${url}/api/v1/auth/accounts/${createdAccount.account.id}/reset-password`, { method: "POST", headers: { ...auth, "x-tenant-id": organization.id, ...json(null) }, body: JSON.stringify({ password: "reset correct password" }) });

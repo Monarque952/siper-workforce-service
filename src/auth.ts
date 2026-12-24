@@ -7,6 +7,8 @@ const scrypt = (password: string, salt: string, length: number) => new Promise<B
 });
 const LOCAL_ISSUER = "siper.local";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const LOGIN_LOCK_THRESHOLD = 5;
+const LOGIN_LOCK_DURATION_MS = 15 * 60 * 1000;
 type Db = PrismaClient | Prisma.TransactionClient;
 
 export type Principal = { issuer: string; subject: string; kind: "HUMAN" | "SERVICE" };
@@ -79,7 +81,13 @@ export async function loginLocal(db: PrismaClient, emailInput: string, password:
   const email = normalizeEmail(emailInput);
   validateEmail(email);
   const account = await db.localAccount.findUnique({ where: { email }, include: { identity: true } });
-  if (!account || !account.active || !account.identity?.active || !(await verifyPassword(password, account.passwordHash))) throw new ApiError(401, "invalid_credentials");
+  if (!account || !account.active || !account.identity?.active || (account.lockedUntil !== null && account.lockedUntil > new Date())) throw new ApiError(401, "invalid_credentials");
+  if (!(await verifyPassword(password, account.passwordHash))) {
+    const failedLoginCount = account.failedLoginCount + 1;
+    await db.localAccount.update({ where: { id: account.id }, data: { failedLoginCount, lockedUntil: failedLoginCount >= LOGIN_LOCK_THRESHOLD ? new Date(Date.now() + LOGIN_LOCK_DURATION_MS) : null } });
+    throw new ApiError(401, "invalid_credentials");
+  }
+  if (account.failedLoginCount > 0 || account.lockedUntil !== null) await db.localAccount.update({ where: { id: account.id }, data: { failedLoginCount: 0, lockedUntil: null } });
   const token = randomBytes(32).toString("base64url");
   const session = await db.authSession.create({ data: { accountId: account.id, tokenHash: tokenHash(token), expiresAt: new Date(Date.now() + SESSION_TTL_MS) } });
   return { accessToken: token, tokenType: "Bearer", expiresAt: session.expiresAt.toISOString(), account: { id: account.id, email: account.email, displayName: account.displayName, kind: account.kind } };
