@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
-import { changeLocalPassword, createLocalAccountRecord, hashPassword, loginLocal, recordAuthAudit, revokeAllLocalSessions, revokeLocalSession, type Authenticate } from "./auth.js";
+import { changeLocalPassword, createLocalAccountRecord, hashPassword, loginLocal, recordAuthAudit, revokeAllLocalSessions, revokeLocalSession, validateEmail, type Authenticate } from "./auth.js";
 import { ApiError } from "./errors.js";
 import { recordMutation } from "./platform.js";
 import {
@@ -190,7 +190,7 @@ export function buildApp(db: PrismaClient, authenticate: Authenticate) {
     if (body?.email === undefined && body?.displayName === undefined && body?.active === undefined) throw new ApiError(400, "invalid_request");
     const emailValue = typeof body?.email === "string" ? body.email : undefined;
     const displayNameValue = typeof body?.displayName === "string" ? body.displayName : undefined;
-    if (body?.email !== undefined && (emailValue === undefined || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue.trim()) || emailValue.trim().length > 320)) throw new ApiError(400, "invalid_email");
+    if (body?.email !== undefined) { if (emailValue === undefined) throw new ApiError(400, "invalid_email"); validateEmail(emailValue.trim()); }
     if (body?.displayName !== undefined && (displayNameValue === undefined || displayNameValue.trim().length < 1 || displayNameValue.trim().length > 160)) throw new ApiError(400, "invalid_display_name");
     if (body?.active !== undefined && typeof body.active !== "boolean") throw new ApiError(400, "invalid_request");
     return db.$transaction(async tx => {

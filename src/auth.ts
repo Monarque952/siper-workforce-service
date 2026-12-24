@@ -13,7 +13,15 @@ export type Principal = { issuer: string; subject: string; kind: "HUMAN" | "SERV
 export type Authenticate = (header: string | undefined) => Promise<Principal>;
 
 function normalizeEmail(email: string) { return email.trim().toLowerCase(); }
-function validateEmail(email: string) { if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, "invalid_email"); }
+const emailLabelPattern = /^[A-Za-z0-9-]+$/;
+export function validateEmail(email: string) {
+  const separator = email.indexOf("@");
+  const domain = separator >= 0 ? email.slice(separator + 1) : "";
+  const local = separator >= 0 ? email.slice(0, separator) : "";
+  const labels = domain.split(".");
+  const validDomain = labels.length >= 2 && labels.every(label => label.length > 0 && label.length <= 63 && emailLabelPattern.test(label) && !label.startsWith("-") && !label.endsWith("-"));
+  if (email.length === 0 || email.length > 320 || separator <= 0 || separator !== email.lastIndexOf("@") || /\s/.test(email) || local.length > 64 || !validDomain) throw new ApiError(400, "invalid_email");
+}
 function tokenHash(token: string) { return createHash("sha256").update(token).digest("hex"); }
 
 export async function recordAuthAudit(db: Db, action: string, correlationId: string, accountId?: string, outcome: "SUCCEEDED" | "FAILED" = "SUCCEEDED", metadata?: Record<string, string | number | boolean | null>) {
