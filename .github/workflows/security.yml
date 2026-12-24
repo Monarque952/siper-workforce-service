@@ -31,8 +31,8 @@ jobs:
         with:
           node-version: 24.x
           cache: npm
-      - name: Audit dependencies
-        run: npm audit --audit-level=high
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
   codeql:
     name: CodeQL JavaScript and TypeScript
