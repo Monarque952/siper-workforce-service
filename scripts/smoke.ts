@@ -271,9 +271,9 @@ try {
 
   const workflowMembershipList = await fetch(`${demo.url}/api/v1/memberships`, { headers: headers(demo.operator, demo.organizationId) });
   assert.equal(workflowMembershipList.status, 200);
-  const workflowMemberships = await workflowMembershipList.json() as { items: Array<{ id: string; subject: string }> };
-  const operatorMembership = workflowMemberships.items.find(item => item.subject === "operator")!;
-  const readerMembership = workflowMemberships.items.find(item => item.subject === "reader")!;
+  const workflowMemberships = await workflowMembershipList.json() as { items: Array<{ id: string; email: string }> };
+  const operatorMembership = workflowMemberships.items.find(item => item.email === "operator@demo.siper.local")!;
+  const readerMembership = workflowMemberships.items.find(item => item.email === "reader@demo.siper.local")!;
   const workflowDefinitionCreated = await fetch(`${demo.url}/api/v1/workflows/definitions`, {
     method: "POST", headers: { ...headers(demo.operator, demo.organizationId, `workflow-definition-${startedAt}`), "Content-Type": "application/json" }, body: JSON.stringify({ key: `leave-approval-${startedAt}`, name: "Leave approval", resourceType: "leave-request", steps: [{ key: "manager", label: "Manager approval" }] })
   });
