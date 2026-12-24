@@ -26,6 +26,8 @@ Passwords are hashed with Node.js `scrypt` using a random salt. Passwords are ne
 
 Authentication events (successful and failed login, logout, password changes/resets, account updates and session revocation) are retained in the append-only `AuthAuditEvent` table without passwords or bearer tokens.
 
+Login is protected by both a global request limit and a per-account lockout: five consecutive invalid passwords temporarily lock the account for fifteen minutes. A successful login or an administrator password reset clears the lockout. Disabling an account also revokes all of its active sessions.
+
 ## Authorization
 
 Authentication identifies a local SIPER account. Authorization remains organization-local: an active membership, the requested permission and the establishment scope are all required. Deactivating an account, identity or membership blocks access without deleting employee data.
