@@ -20,6 +20,8 @@ Administrators can list accounts, update account identity/activity, reset a pass
 
 `POST /api/v1/auth/password` changes the current password and revokes every session. `POST /api/v1/auth/sessions/revoke-all` revokes every current session without changing the password.
 
+`SERVICE` accounts use the same opaque local sessions and administrative membership controls as human accounts; they are not OAuth clients and do not receive a client secret or a token with broader authority. Use a dedicated account per integration, grant only the required permissions, rotate its password through the admin reset endpoint, and revoke its sessions when the integration is retired. The read-only legacy identity inventory is documented in [AUTH_MIGRATION.md](AUTH_MIGRATION.md).
+
 ## Passwords and sessions
 
 Passwords are hashed with Node.js `scrypt` using a random salt. Passwords are never logged or stored in clear text. Sessions expire after twelve hours and are checked against the account's active state and the local identity's active state on every request.

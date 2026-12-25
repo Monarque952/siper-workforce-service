@@ -13,6 +13,7 @@
     "ci:smoke": "tsx scripts/smoke.ts",
     "test:auth-contract": "tsx scripts/auth-contract.ts",
     "test:local-auth-api": "tsx scripts/local-auth-smoke.ts",
+    "auth:migration:audit": "tsx scripts/auth-migration-audit.ts",
     "db:provision": "npm run build && node dist/provision.js",
     "api:lint": "redocly lint openapi/openapi.yaml",
     "db:generate": "prisma generate",
