@@ -11,6 +11,7 @@
     "worker:once": "tsx scripts/worker-once.ts",
     "worker:smoke": "tsx scripts/worker-smoke.ts",
     "ci:smoke": "tsx scripts/smoke.ts",
+    "demo:verify": "tsx scripts/smoke.ts",
     "test:auth-contract": "tsx scripts/auth-contract.ts",
     "test:local-auth-api": "tsx scripts/local-auth-smoke.ts",
     "auth:migration:audit": "tsx scripts/auth-migration-audit.ts",

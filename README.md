@@ -6,17 +6,9 @@ The service is designed to be integrated into larger products through an API. It
 
 ## Scope
 
-The current development build provides a directory with employee creation, listing and lookup, plus creation and listing of establishments, departments and positions. The full roadmap includes the following modules.
+The first presentation backend is frozen and documented in [DEMO-BACKEND-SCOPE.md](docs/DEMO-BACKEND-SCOPE.md). It covers local authentication, organization/catalog administration, employees, contracts, attendance, leave, dependents, reports and the selected SIRH control-plane modules with tenant isolation, permissions, lifecycle states, idempotency and audit coverage.
 
-- employee records;
-- departments and positions;
-- employment contracts;
-- attendance and absences;
-- leave requests;
-- family dependents;
-- API-ready reporting boundaries.
-
-Payroll, production operations, inventory, equipment management and biometric integrations are intentionally outside the initial scope.
+Payroll calculation, external providers, banking operations, real production secrets and live operational procedures remain outside the presentation scope.
 
 ## Technical direction
 
@@ -43,6 +35,7 @@ SIPER is autonomous and does not depend on a separate identity provider. It inte
 - [Scalability and evolution plan](docs/SCALABILITY.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Progress tracking](docs/PROGRESS.md)
+- [Backend de démonstration retenu](docs/DEMO-BACKEND-SCOPE.md)
 
 SIPER owns accounts, credentials, sessions, organizations, memberships, employees and HR permissions. No external identity database or credential service is required.
 
@@ -56,7 +49,7 @@ npm run db:generate
 npm run dev:demo
 ```
 
-Open [the API index](http://127.0.0.1:3100/api/v1) and follow the [PowerShell walkthrough](docs/API.md). The session file contains short-lived demo credentials. Keep it local.
+Open [the API index](http://127.0.0.1:3100/api/v1) and follow the [PowerShell walkthrough](docs/API.md). The session file contains short-lived demo credentials. Keep it local. Before presenting, run `npm run demo:verify`; it executes the complete backend acceptance journey and exits non-zero on a regression.
 
 ## Persistent development database
 
