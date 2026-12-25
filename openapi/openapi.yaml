@@ -29,21 +29,21 @@ paths:
                 email: { type: string, format: email, maxLength: 320 }
                 password: { type: string, minLength: 12, maxLength: 200, format: password }
       responses:
-        '200': { description: Authenticated session }
+        '200': { description: Authenticated session, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSession' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/auth/logout:
     post:
       operationId: logout
       summary: Revoke the current local SIPER session
       responses:
-        '200': { description: Session revoked }
+        '200': { description: Session revoked, content: { application/json: { schema: { $ref: '#/components/schemas/Ok' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/auth/me:
     get:
       operationId: getCurrentAccount
       summary: Read the current local account
       responses:
-        '200': { description: Current account }
+        '200': { description: Current account, content: { application/json: { schema: { $ref: '#/components/schemas/AuthAccount' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/auth/password:
     post:
@@ -60,14 +60,14 @@ paths:
                 currentPassword: { type: string, format: password }
                 newPassword: { type: string, minLength: 12, maxLength: 200, format: password }
       responses:
-        '200': { description: Password changed and sessions revoked }
+        '200': { description: Password changed and sessions revoked, content: { application/json: { schema: { $ref: '#/components/schemas/SessionsRevoked' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/auth/sessions/revoke-all:
     post:
       operationId: revokeAllSessions
       summary: Revoke all sessions for the current account
       responses:
-        '200': { description: Sessions revoked }
+        '200': { description: Sessions revoked, content: { application/json: { schema: { $ref: '#/components/schemas/SessionsRevoked' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/auth/accounts:
     post:
@@ -95,7 +95,7 @@ paths:
                 establishmentIds: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Id' } }
                 permissions: { type: array, maxItems: 100, items: { type: string } }
       responses:
-        '201': { description: Account and membership created }
+        '201': { description: Account and membership created, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedAccount' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -105,7 +105,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/TenantId'
       responses:
-        '200': { description: Account page }
+        '200': { description: Account page, content: { application/json: { schema: { $ref: '#/components/schemas/AuthAccountPage' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /api/v1/auth/accounts/{id}:
@@ -127,7 +127,7 @@ paths:
                 displayName: { type: string, minLength: 1, maxLength: 160 }
                 active: { type: boolean }
       responses:
-        '200': { description: Updated account }
+        '200': { description: Updated account, content: { application/json: { schema: { $ref: '#/components/schemas/AuthAccount' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -151,7 +151,7 @@ paths:
               properties:
                 password: { type: string, minLength: 12, maxLength: 200, format: password }
       responses:
-        '200': { description: Password reset and sessions revoked }
+        '200': { description: Password reset and sessions revoked, content: { application/json: { schema: { $ref: '#/components/schemas/SessionsRevoked' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -164,7 +164,7 @@ paths:
         - $ref: '#/components/parameters/TenantId'
         - $ref: '#/components/parameters/PathId'
       responses:
-        '200': { description: Session list without bearer token material }
+        '200': { description: Session list without bearer token material, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSessionPage' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -180,7 +180,7 @@ paths:
           required: true
           schema: { $ref: '#/components/schemas/Id' }
       responses:
-        '200': { description: Session revoked }
+        '200': { description: Session revoked, content: { application/json: { schema: { $ref: '#/components/schemas/Ok' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1874,6 +1874,60 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
     Id: { type: string, format: uuid }
+    Ok:
+      type: object
+      required: [ok]
+      properties: { ok: { type: boolean, const: true } }
+    SessionsRevoked:
+      type: object
+      required: [ok, sessionsRevoked]
+      properties:
+        ok: { type: boolean, const: true }
+        sessionsRevoked: { type: boolean, const: true }
+    AuthAccount:
+      type: object
+      required: [id, email, displayName, kind, active, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        kind: { type: string, enum: [HUMAN, SERVICE] }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    AuthSession:
+      type: object
+      required: [accessToken, tokenType, expiresAt, account]
+      properties:
+        accessToken: { type: string, minLength: 32 }
+        tokenType: { type: string, const: Bearer }
+        expiresAt: { type: string, format: date-time }
+        account: { $ref: '#/components/schemas/AuthAccount' }
+    CreatedAccount:
+      type: object
+      required: [account, membership]
+      properties:
+        account: { $ref: '#/components/schemas/AuthAccount' }
+        membership: { type: object, required: [id], properties: { id: { $ref: '#/components/schemas/Id' } } }
+    AuthAccountPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuthAccount' } }
+        nextCursor: { $ref: '#/components/schemas/OptionalId' }
+    AuthSessionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, createdAt, lastUsedAt, expiresAt]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              createdAt: { type: string, format: date-time }
+              lastUsedAt: { type: [string, 'null'], format: date-time }
+              expiresAt: { type: string, format: date-time }
     RecruitingInput:
       type: object
       additionalProperties: true
